@@ -1,0 +1,29 @@
+ПОСЛЕДНИЙ ПАКЕТ
+
+Для игры нужна Java 21 или новее.
+
+Быстрый запуск
+Откройте LastPacket.jar двойным щелчком или выполните в папке игры
+java -jar LastPacket.jar
+Эта сборка использует Swing. Папка lib для неё не нужна.
+
+Запуск из исходников с LWJGL и OpenGL
+Установите JDK 21 или новее и распакуйте архив целиком.
+На macOS запустите Play.command, на Windows — Play.bat.
+Оба сценария компилируют исходники. При ошибке запуска OpenGL
+они попробуют открыть игру через Swing.
+
+Управление
+Мышь — открыть программу, выбрать ответ, повернуть зеркало.
+Удерживайте левую кнопку мыши, чтобы перетащить часть снимка.
+Стрелки или WASD — движение змейки. Пробел или клик по полю — пауза.
+После переключения окон змейка ждёт команды для продолжения.
+Enter — начать игру или пропустить вступление.
+Esc — вернуться назад. В главном меню и на экране концовки — выйти.
+
+Проверка из папки проекта с JDK 21+
+javac --release 21 -encoding UTF-8 -cp LastPacket.jar -d checks test/packet/GameTest.java test/packet/WindowTest.java
+На macOS и Linux
+java -Djava.awt.headless=true -cp "checks:LastPacket.jar" packet.GameTest
+java -Djava.awt.headless=true -cp "checks:LastPacket.jar" packet.WindowTest
+На Windows замените двоеточие между checks и LastPacket.jar на точку с запятой.
