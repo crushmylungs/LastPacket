@@ -88,30 +88,92 @@ public class GameTest {
         check(game.snake.score==5,"Не собраны пакеты");
     }
 
+    private void apps() {
+        click(46,125);
+        click(234,119);
+        check(game.app==HACK && !game.accepted,"Ранний запуск");
+        for(var stage:Game.STAGES) {
+            game.open(stage.app);
+            check(game.app==HACK,"Ранний доступ к "+stage.title);
+        }
+        click(46,205);
+        click(200,201);
+        check(game.app==FILES && !game.seen,"Файл до заказа");
+        click(592,53);
+        check(game.app==EDITOR,"Открытие редактора");
+        game.key(VK_A,false,true);
+        "if True:".chars().forEach(game::typed);
+        game.key(VK_ENTER);
+        "print('OK')".chars().forEach(game::typed);
+        String code="if True:\n    print('OK')";
+        check(game.editor.text().equals(code),"Автоотступ");
+        game.key(VK_BACK_SPACE);
+        game.key(VK_Z,false,true);
+        check(game.editor.text().equals(code),"Отмена");
+        game.key(VK_A,false,true);
+        game.key(VK_C,false,true);
+        click(256,83);
+        check(game.editor.text().contains("public class"),"Вкладка Java");
+        game.key(VK_A,false,true);
+        game.key(VK_V,false,true);
+        check(game.editor.text().equals(code),"Вставка");
+        click(370,83);
+        check(game.editor.text().contains("console.log"),"Вкладка JS");
+        click(140,83);
+        click(590,130);
+        check(game.app==PAINT,"Рисование");
+        game.render(screen);
+        int blank=screen.image.getRGB(190,110);
+        game.move(131,110);
+        game.mouse(true);
+        game.move(285,110);
+        game.mouse(false);
+        game.render(screen);
+        check((screen.image.getRGB(190,110)&0xffffff)==Pixel.MINT,"Непрерывная линия");
+        click(480,245);
+        game.render(screen);
+        check(screen.image.getRGB(190,110)==blank,"Отмена штриха");
+        click(592,55);
+        check(game.editor.text().equals(code),"Буфер редактора");
+    }
+
     private void play() {
         click(85,233);
-        waitFor(2);
+        waitFor(7);
+        check(game.scene==ROOM && game.room.x==103,"Самопроизвольное движение");
+        game.key(VK_E);
+        check(game.scene==ROOM,"Компьютер далеко");
+        game.key(VK_D);
+        waitFor(2.05);
+        game.release(VK_D);
+        check(Math.abs(game.room.x-402)<2,"Ходьба");
+        game.key(VK_E);
+        check(game.scene==INTRO,"Вход за стол");
         game.setFocused(false);
         waitFor(6);
         check(game.scene==INTRO,"Вступление должно ждать");
         game.setFocused(true);
-        waitFor(3.1);
-        click(46,125);
-        click(234,139);
-        check(game.app==HACK && !game.accepted,"Ранний запуск");
+        waitFor(1.5);
+        apps();
         click(46,52);
         click(318,277);
         waitFor(4);
         check(game.scene==CREDITS && !game.accepted,"Отказ");
 
         click(255,235);
+        click(222,212);
+        waitFor(1);
+        check(game.scene==ROOM && game.room.x==218,"Подойти к коту");
+        click(430,157);
+        waitFor(1.45);
+        check(game.scene==INTRO,"Клик по монитору");
         game.key(VK_ENTER);
         click(482,295);
         click(175,279);
         check(game.accepted && game.app==HACK,"Приём заказа");
         click(290,190);
         check(game.app==HACK,"Пропуск этапа");
-        click(294,140);
+        click(294,119);
         game.key(VK_SPACE);
         waitFor(3);
         check(game.snake.crashed,"Столкновение");
@@ -125,18 +187,43 @@ public class GameTest {
         waitFor(2);
         check(!game.snake.running && game.snake.score==1,"Пауза при потере фокуса");
         game.key(VK_ESCAPE);
-        click(299,140);
+        click(299,119);
         check(!game.snake.running && game.snake.score==1,"Возврат в игру");
         collectPackets();
         waitFor(1.1);
         check(game.completed==1 && game.app==HACK,"Змейка");
 
+        click(290,155);
+        check(game.app==ADDRESS,"Адрес");
+        game.key(VK_ENTER);
+        waitFor(1.1);
+        check(game.completed==1,"Неверный IP принят");
+        int sum=game.recovery.sum()-1, diff=game.recovery.difference();
+        if(fps==30) {
+            int[] answer={1,(sum+diff)/2,(sum-diff)/2};
+            for(int i=0;i<3;i++) for(int n=0;n<answer[i];n++) click(325+45*i,162);
+            click(166,260);
+        } else {
+            game.typed('1');
+            game.typed('0'+(sum+diff)/2);
+            game.typed('0'+(sum-diff)/2);
+            game.key(VK_ENTER);
+        }
+        waitFor(1.1);
+        check(game.completed==2 && game.app==HACK,"Решение IP");
         click(290,190);
         for(int[] cell:new int[][]{{2,4},{2,1},{5,1},{8,5},{8,2}})
             click(185+cell[0]*30,114+cell[1]*30);
         game.key(VK_ESCAPE);
         waitFor(1.1);
-        check(game.completed==2 && game.app==HACK,"Лазер");
+        check(game.completed==3 && game.app==HACK,"Лазер");
+        click(290,216);
+        click(170,211);
+        waitFor(1.1);
+        check(game.completed==3 && game.app==CODE,"Неверный код принят");
+        click(372,211);
+        waitFor(1.1);
+        check(game.completed==4 && game.app==HACK,"Фрагмент кода");
 
         click(290,245);
         game.mx=205;
@@ -153,7 +240,7 @@ public class GameTest {
         drag(2,3);
         drag(3,5);
         waitFor(1.1);
-        check(game.completed==3 && game.app==FILES,"Пазл");
+        check(game.completed==5 && game.app==FILES,"Пазл");
         click(275,203);
         check(game.seen && game.app==PHOTO,"Просмотр снимка");
         click(301,283);
@@ -176,7 +263,7 @@ public class GameTest {
             GameTest test=new GameTest(fps);
             test.timing();
             test.play();
-            System.out.println("OK "+fps+" FPS: controls, focus, puzzles, both endings, restart");
+            System.out.println("OK "+fps+" FPS: room, editor, paint, focus, 5 puzzles, both endings, restart");
         }
     }
 }

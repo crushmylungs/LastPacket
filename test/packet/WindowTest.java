@@ -33,14 +33,21 @@ public class WindowTest {
     private void test() {
         panel.setSize(1280,800);
         click(170,506);
-        if(game.scene!=Game.Scene.INTRO) throw new AssertionError("Вертикальные поля");
+        if(game.scene!=Game.Scene.ROOM) throw new AssertionError("Вертикальные поля");
+        click(860,380);
+        for(int i=0;i<136;i++) game.update(1.0/60);
+        if(game.scene!=Game.Scene.INTRO) throw new AssertionError("Мышь в комнате");
         key(VK_ENTER,true);
         key(VK_ENTER,false);
         panel.setSize(1400,720);
+        click(1240,110);
+        for(KeyListener listener:panel.getKeyListeners())
+            listener.keyTyped(new KeyEvent(panel,KEY_TYPED,0,0,VK_UNDEFINED,'Q'));
+        if(!game.editor.text().endsWith("Q")) throw new AssertionError("Ввод символов");
         click(152,104);
         if(game.app!=Game.App.CHAT) throw new AssertionError("Горизонтальные поля");
         click(410,558);
-        click(648,280);
+        click(648,238);
         key(VK_SPACE,true);
         key(VK_SPACE,true);
         if(!game.snake.running) throw new AssertionError("Автоповтор клавиши");

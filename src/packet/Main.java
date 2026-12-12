@@ -65,8 +65,9 @@ public class Main {
                     game.mouse(action==GLFW_PRESS);
                 }
             });
+            glfwSetCharCallback(window,(win,ch)->game.typed(ch));
             glfwSetKeyCallback(window,(win,key,code,action,mods)-> {
-                if(action!=GLFW_PRESS) return;
+                if(action==GLFW_REPEAT && game.app!=Game.App.EDITOR) return;
                 int mapped=switch(key) {
                     case GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> VK_ENTER;
                     case GLFW_KEY_ESCAPE -> VK_ESCAPE;
@@ -74,10 +75,17 @@ public class Main {
                     case GLFW_KEY_DOWN -> VK_DOWN;
                     case GLFW_KEY_LEFT -> VK_LEFT;
                     case GLFW_KEY_RIGHT -> VK_RIGHT;
-                    case GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D, GLFW_KEY_SPACE -> key;
+                    case GLFW_KEY_TAB -> VK_TAB;
+                    case GLFW_KEY_HOME -> VK_HOME;
+                    case GLFW_KEY_END -> VK_END;
+                    case GLFW_KEY_BACKSPACE -> VK_BACK_SPACE;
+                    case GLFW_KEY_DELETE -> VK_DELETE;
+                    case GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D, GLFW_KEY_SPACE,
+                         GLFW_KEY_E, GLFW_KEY_C, GLFW_KEY_V, GLFW_KEY_X, GLFW_KEY_Z -> key;
                     default -> VK_UNDEFINED;
                 };
-                game.key(mapped);
+                if(action==GLFW_RELEASE) game.release(mapped);
+                else game.key(mapped,(mods & GLFW_MOD_SHIFT)!=0,(mods & (GLFW_MOD_CONTROL|GLFW_MOD_SUPER))!=0);
             });
             glfwSetWindowFocusCallback(window,(win,focused)->game.setFocused(focused));
             int texture=glGenTextures();
@@ -113,8 +121,7 @@ public class Main {
     }
 
     private void moveCursor(double x,double y) {
-        game.mx=(int)(x*W/Math.max(1,width));
-        game.my=(int)(y*H/Math.max(1,height));
+        game.move((int)(x*W/Math.max(1,width)),(int)(y*H/Math.max(1,height)));
     }
 
     // Один кадр Java2D передаётся в текстуру, OpenGL масштабирует его без размытия.

@@ -34,6 +34,7 @@ public class StandardWindow extends JPanel {
         this.game=game;
         setBackground(Color.BLACK);
         setFocusable(true);
+        setFocusTraversalKeysEnabled(false);
         addFocusListener(new FocusAdapter() {
             public void focusLost(FocusEvent e) {
                 heldKeys.clear();
@@ -47,17 +48,21 @@ public class StandardWindow extends JPanel {
         addKeyListener(new KeyAdapter() {
             public void keyReleased(KeyEvent event) {
                 heldKeys.remove(event.getKeyCode());
+                game.release(event.getKeyCode());
+            }
+            public void keyTyped(KeyEvent event) {
+                if(!event.isControlDown() && !event.isMetaDown()) game.typed(event.getKeyChar());
             }
             public void keyPressed(KeyEvent event) {
-                if(!heldKeys.add(event.getKeyCode())) return;
-                game.key(event.getKeyCode());
+                if(!heldKeys.add(event.getKeyCode()) && game.app!=Game.App.EDITOR) return;
+                game.key(event.getKeyCode(),event.isShiftDown(),event.isControlDown() || event.isMetaDown());
             }
         });
         MouseAdapter mouse=new MouseAdapter() {
             public void mouseMoved(MouseEvent e) {
                 int w=(int)(W*scale()),h=(int)(H*scale());
-                game.mx=(e.getX()-(getWidth()-w)/2)*W/Math.max(1,w);
-                game.my=(e.getY()-(getHeight()-h)/2)*H/Math.max(1,h);
+                game.move((e.getX()-(getWidth()-w)/2)*W/Math.max(1,w),
+                          (e.getY()-(getHeight()-h)/2)*H/Math.max(1,h));
             }
             public void mouseDragged(MouseEvent e) {mouseMoved(e);}
             public void mousePressed(MouseEvent e) {

@@ -1,21 +1,20 @@
 package packet;
 
 import static packet.Game.App.*;
+import static packet.Game.STAGES;
 import static packet.Game.Scene.*;
 import static packet.Pixel.*;
 
 class Desktop {
     private final Game game;
-    private static final Game.App[] APPS={CHAT,HACK,FILES,TRASH};
-    private static final String[] NAMES={"МЕССЕНДЖЕР","HACK ME","ФАЙЛЫ","КОРЗИНА"};
-    private static final int[] COLORS={MINT,PINK,GOLD,BLUE};
-    private static final String[] TASKS={"СИГНАЛ","АРХИВ","КАДР"};
-    private static final Game.App[] LEVELS={SNAKE,LASER,FRAME};
-
+    private static final Game.App[] APPS={CHAT,HACK,FILES,TRASH,EDITOR,PAINT};
+    private static final String[] NAMES={"МЕССЕНДЖЕР","HACK ME","ФАЙЛЫ","КОРЗИНА","CODE","PIXEL LAB"};
+    private static final int[] COLORS={MINT,PINK,GOLD,BLUE,0xaa99ff,0xffac73};
     Desktop(Game game) {this.game=game;}
 
     void draw(Pixel p) {
         p.draw(game.art.city.image,0,0);
+        game.art.cityLights(p,game.time);
         p.rect(0,0,W,21,INK);
         p.rect(9,6,9,9,MINT);
         p.rect(12,9,3,3,INK);
@@ -23,13 +22,14 @@ class Desktop {
         p.text("СЕТЬ",532,7,MINT);
         for(int i=0;i<4;i++) p.rect(563+i*4,13-i*2,2,i*2+2,MINT);
         p.text("02:13",594,7,WHITE);
-        for(int i=0;i<4;i++) icon(p,i);
+        for(int i=0;i<APPS.length;i++) icon(p,i);
         p.rect(0,338,W,22,INK);
-        p.text("ЗАДАЧА",12,346,MINT);
-        String objective=!game.accepted?"ПРОЧИТАЙ СООБЩЕНИЕ":
-                game.completed<3?"HACK ME  /  "+TASKS[game.completed]:
-                game.seen?"ОТПРАВЬ КАДР В МЕССЕНДЖЕРЕ":"ОТКРОЙ КАДР В ФАЙЛАХ";
-        p.text(game.scene==REPLY || game.scene==OUTRO?"ПЕРЕДАЧА ЗАВЕРШЕНА":objective,67,346,WHITE);
+        if(game.accepted) {
+            p.text("ЗАДАЧА",12,346,MINT);
+            String objective=!game.done()?"HACK ME  /  "+STAGES[game.completed].title:
+                    game.seen?"ОТПРАВЬ КАДР В МЕССЕНДЖЕРЕ":"ОТКРОЙ КАДР В ФАЙЛАХ";
+            p.text(game.scene==REPLY || game.scene==OUTRO?"ПЕРЕДАЧА ЗАВЕРШЕНА":objective,67,346,WHITE);
+        } else p.text("NIGHT OS  /  ЛИЧНЫЙ ПРОФИЛЬ",12,346,MUTED);
         if(game.app!=NONE && game.scene==DESKTOP) p.text("ESC  НАЗАД",565,346,MUTED);
         switch(game.app) {
             case NONE -> {
@@ -46,15 +46,24 @@ class Desktop {
             case FILES -> files(p);
             case PHOTO -> photo(p);
             case TRASH -> trash(p);
-            case SNAKE,LASER,FRAME -> level(p);
+            case EDITOR -> {
+                window(p,"CODE  /  РЕДАКТОР",0xaa99ff);
+                game.editor.draw(p,game);
+            }
+            case PAINT -> {
+                window(p,"PIXEL LAB  /  ХОЛСТ",GOLD);
+                game.paint.draw(p,game);
+            }
+            case SNAKE,LASER,FRAME,ADDRESS,CODE -> level(p);
         }
     }
 
     private void icon(Pixel p,int i) {
-        int y=40+i*73;
+        int y=40+i%4*73,dx=i<4?0:545;
+        p.g.translate(dx,0);
         Game.App app=APPS[i];
-        if(game.over(6,y-5,83,60) || game.app==app) p.tint(6,y-5,83,60,BLUE,75);
-        game.clickArea(6,y-5,83,60,()->game.open(app));
+        if(game.over(6+dx,y-5,83,60) || game.app==app) p.tint(6,y-5,83,60,BLUE,75);
+        game.clickArea(6+dx,y-5,83,60,()->game.open(app));
         int c=COLORS[i];
         p.rect(33,y+5,33,29,INK);
         switch(i) {
@@ -79,6 +88,17 @@ class Desktop {
                 p.rect(30,y+12,35,18,c);
                 p.rect(52,y+16,9,3,INK);
             }
+            case 4 -> {
+                p.box(29,y,36,31,INK,c);
+                p.rect(29,y,36,5,c);
+                p.text("</>",33,y+14,c);
+                p.rect(52,y+21,7,2,MINT);
+            }
+            case 5 -> {
+                p.box(31,y,32,31,INK,c);
+                int[] hues={PINK,GOLD,MINT,BLUE};
+                for(int j=0;j<4;j++) p.rect(35+j%2*13,y+4+j/2*12,11,10,hues[j]);
+            }
             case 3 -> {
                 p.rect(35,y+6,25,25,c);
                 p.rect(32,y+2,31,4,WHITE);
@@ -88,6 +108,7 @@ class Desktop {
         }
         p.center(NAMES[i],48,y+42,INK,1);
         p.center(NAMES[i],47,y+41,WHITE,1);
+        p.g.translate(-dx,0);
     }
 
     private void window(Pixel p,String title,int color) {
@@ -132,36 +153,39 @@ class Desktop {
             p.rect(299,195,220,28,0x215059);
             p.text("БЕРУСЬ. СКИНУ, КАК БУДЕТ ГОТОВО.",307,206,MINT);
             if(game.seen) game.button(p,315,267,204,"ОТПРАВИТЬ CAM07.PNG  >",MINT,game::send);
-            else if(game.completed==3) game.button(p,315,267,204,"ОТКРЫТЬ ФАЙЛЫ",GOLD,()->game.open(FILES));
+            else if(game.done()) game.button(p,315,267,204,"ОТКРЫТЬ ФАЙЛЫ",GOLD,()->game.open(FILES));
             else game.button(p,315,267,204,"ЗАПУСТИТЬ HACK ME  >",MINT,()->game.open(HACK));
         }
     }
 
     private void hack(Pixel p) {
         window(p,"HACK ME  /  ВОССТАНОВЛЕНИЕ",PINK);
-        p.text("CAM07.RAW",123,85,WHITE,2);
-        p.text("ЭТАПЫ  "+game.completed+"/3",446,91,MUTED);
-        String[] subtitle={"СОБЕРИ ПЯТЬ ПАКЕТОВ","НАПРАВЬ ЛУЧ В ПРИЁМНИК","СОБЕРИ СНИМОК КАМЕРЫ"};
-        for(int i=0;i<3;i++) {
-            int y=117+i*51;
-            boolean ready=game.accepted && game.completed==i;
-            boolean done=game.completed>i;
-            int color=done?MINT:ready?PINK:MUTED;
-            p.box(122,y,396,44,ready && game.over(122,y,396,44)?EDGE:SOFT,ready?color:SOFT);
-            p.text("0"+(i+1),132,y+15,color,2);
-            p.text(TASKS[i],172,y+10,WHITE);
-            p.text(subtitle[i],172,y+26,MUTED);
-            p.text(done?"ГОТОВО":ready?"ЗАПУСК  >":"ЗАКРЫТО",449,y+18,color);
-            Game.App level=LEVELS[i];
-            if(ready) game.clickArea(122,y,396,44,()->game.open(level));
+        if(!game.accepted) {
+            p.center(">_",320,130,PINK,3);
+            p.center("НЕТ АКТИВНЫХ ЗАКАЗОВ",320,182,WHITE,1);
+            p.center("ОЧЕРЕДЬ ПУСТА",320,204,MUTED,1);
+            return;
         }
-        if(!game.accepted) game.button(p,122,280,214,"ПРИНЯТЬ ЗАКАЗ В ЧАТЕ  >",MINT,()->game.open(CHAT));
-        else if(game.completed==3) game.button(p,122,280,214,"ПЕРЕЙТИ В ФАЙЛЫ  >",MINT,()->game.open(FILES));
+        p.text("CAM07.RAW",123,81,WHITE,2);
+        p.text("ЭТАПЫ  "+game.completed+"/"+STAGES.length,446,86,MUTED);
+        for(int i=0;i<STAGES.length;i++) {
+            var stage=STAGES[i];
+            int y=104+i*34;
+            boolean ready=game.completed==i,done=game.completed>i;
+            int color=done?MINT:ready?PINK:MUTED;
+            p.box(122,y,396,31,ready && game.over(122,y,396,31)?EDGE:SOFT,ready?color:SOFT);
+            p.text("0"+(i+1),132,y+9,color,2);
+            p.text(stage.title,169,y+5,WHITE);
+            p.text(stage.hint.toUpperCase(java.util.Locale.ROOT),169,y+18,MUTED);
+            p.text(done?"ГОТОВО":ready?"ЗАПУСК  >":"ЗАКРЫТО",449,y+12,color);
+            if(ready) game.clickArea(122,y,396,31,()->game.open(stage.app));
+        }
+        if(game.done()) game.button(p,122,280,214,"ПЕРЕЙТИ В ФАЙЛЫ  >",MINT,()->game.open(FILES));
         else p.text("ВЫБЕРИ ДОСТУПНЫЙ ЭТАП",123,286,MUTED);
     }
 
     private void level(Pixel p) {
-        window(p,"HACK ME  /  "+TASKS[game.completed],PINK);
+        window(p,"HACK ME  /  "+STAGES[game.completed].title,PINK);
         p.text("< К ЭТАПАМ",122,83,MINT);
         game.clickArea(115,72,86,24,()->game.open(HACK));
         String hint;
@@ -172,6 +196,14 @@ class Desktop {
                     p.center("ПАУЗА",320,83,GOLD,1);
                     hint="ПРОБЕЛ ИЛИ КЛИК ПО ПОЛЮ - ПРОДОЛЖИТЬ";
                 } else hint="СТРЕЛКИ / WASD - ХОД     ПРОБЕЛ - ПАУЗА";
+            }
+            case ADDRESS -> {
+                game.recovery.address(p,game);
+                hint="ЦИФРЫ ИЛИ КНОПКИ + И -     ENTER ДЛЯ ПРОВЕРКИ";
+            }
+            case CODE -> {
+                game.recovery.code(p,game);
+                hint="НАЖМИ НА ФРАГМЕНТ И СРАВНИ РЕЗУЛЬТАТ.";
             }
             case LASER -> {
                 game.laser.draw(p,game.mx,game.my);
@@ -187,19 +219,22 @@ class Desktop {
 
     private void files(Pixel p) {
         window(p,"ФАЙЛЫ  /  ЗАГРУЗКИ",GOLD);
+        if(!game.accepted) {
+            p.center("ЗАГРУЗОК ПОКА НЕТ",320,173,MUTED,1);
+            return;
+        }
         p.text("СТАНЦИЯ 07",127,98,WHITE,2);
         p.rect(126,133,389,39,SOFT);
         p.text("CAM07.RAW",139,149,WHITE);
         p.text("ПОВРЕЖДЁН",441,149,PINK);
-        if(game.completed==3) {
+        if(game.done()) {
             p.box(126,182,389,39,game.over(126,182,389,39)?EDGE:SOFT,MINT);
             p.text("CAM07.PNG",139,198,MINT);
             p.text("ОТКРЫТЬ  >",438,198,MINT);
             game.clickArea(126,182,389,39,()->game.open(PHOTO));
         } else {
             p.text("ФАЙЛ НЕ УДАЁТСЯ ПРОЧИТАТЬ.",127,193,MUTED);
-            game.button(p,127,254,182,game.accepted?"ОТКРЫТЬ HACK ME":"ОТКРЫТЬ ЧАТ",GOLD,
-                    ()->game.open(game.accepted?HACK:CHAT));
+            game.button(p,127,254,182,"ОТКРЫТЬ HACK ME",GOLD,()->game.open(HACK));
         }
     }
 

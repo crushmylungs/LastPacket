@@ -23,6 +23,11 @@ class Pixel {
             "EHHVHHH VGGUHHU UHHUHHU VGGGGGG 79999VH VGGUGGV A0VGUGV LLA4ALL U11611U HHJLPHH A4HJLPH HIKOKIH 799999H HRLLHHH HHHVHHH EHHHHHE VHHHHHH UHHUGGG EHGGGHE V444444 HHA421U 4ELLLE4 HHA4AHH IIIIIV1 HHHF111 LLLLLLV LLLLLV1 O88E99E HHHTLLT GGGUHHU EH171HE ILLTLLI FHHF59H");
         font("0123456789", "EHJLPHE 4C4444E EH1248V U1161HU 26AIV22 VGGU1HU EGGUHHE V124888 EHHEHHE EHHF11E");
         font(".,:;!?-+/\\()[]<>_=\"%#|*@", "0000066 0000064 0660660 0660664 4444404 EH12404 000V000 004V400 11248GG GG84211 2488842 8422248 E88888E E22222E 1248421 G84248G 000000V 00V0V00 AA00000 HI2489H AAVAVAA 4444444 0AEVEA0 EHLNNGE");
+        font("abcdefghijklmnopqrstuvwxyz",
+            "00E1FHF GGUHHHU 00EGGGE 11FHHHF 00EHVGE 6898S88 0FHHF1E GGUHHHH 40C444E 20222IC GGIKOKI C44444E 00QLLLL 00UHHHH 00EHHHE 0UHHUGG 0FHHF11 00MOHGG 00FGE1U 88S8886 00HHHHF 00HHHA4 00HHLLA 00HA4AH 0HHHF1E 00V248V");
+        font("абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
+            "00E1FHF 16GUHHE 00UHUHU 00VGGGG 00EAAVH 00EHVGE A0EHVGE 00LE4EL 00U161U 00HJLPH A4HJLPH 00IKOKI 007999H 00HRLLH 00HHVHH 00EHHHE 00VHHHH 0UHHUGG 00EGGGE 00V4444 0HHHF1E 44ELLE4 00HA4AH 0IIIIV1 00HHF11 00LLLLV 0LLLLV1 00O8E9E 00HTLLT 00GUHHU 00EH71E 00ILTLI 00FHF9H");
+        font("{}'&$^~"+(char)96, "3448443 O44244O 4420000 CL8KJID 4FLE5U4 4AH0000 0009M00 8420000");
     }
 
     private static void font(String symbols, String encoded) {
@@ -60,7 +65,8 @@ class Pixel {
     void text(String s,int x,int y,int color,int scale) {
         g.setColor(new Color(color));
         for (int i=0;i<s.length();i++,x+=6*scale) {
-            int[] rows = letters.get(Character.toUpperCase(s.charAt(i)));
+            int[] rows = letters.get(s.charAt(i));
+            if (rows == null) rows=letters.get(Character.toUpperCase(s.charAt(i)));
             if (rows == null) continue;
             for (int row=0;row<rows.length;row++) {
                 for (int col=0;col<5;col++) {

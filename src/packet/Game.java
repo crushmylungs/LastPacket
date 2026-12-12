@@ -6,8 +6,26 @@ import static packet.Pixel.*;
 import static packet.Art.*;
 
 class Game {
-    enum Scene { TITLE, INTRO, DESKTOP, REPLY, OUTRO, REFUSAL, CREDITS }
-    enum App { NONE, CHAT, HACK, FILES, TRASH, SNAKE, LASER, FRAME, PHOTO }
+    enum Scene { TITLE, ROOM, INTRO, DESKTOP, REPLY, OUTRO, REFUSAL, CREDITS }
+    enum App { NONE, CHAT, HACK, FILES, TRASH, SNAKE, LASER, FRAME, PHOTO, EDITOR, PAINT, ADDRESS, CODE }
+    enum Stage {
+        SIGNAL(App.SNAKE,"СИГНАЛ","Собери пять пакетов","ПАКЕТЫ СОБРАНЫ"),
+        ADDRESS(App.ADDRESS,"АДРЕС","Восстанови IP камеры","АДРЕС ВОССТАНОВЛЕН"),
+        ARCHIVE(App.LASER,"АРХИВ","Проведи луч через зеркала","АРХИВ ОТКРЫТ"),
+        CODE(App.CODE,"КОД","Вставь фрагмент на Python","ДЕКОДЕР ИСПРАВЛЕН"),
+        IMAGE(App.FRAME,"КАДР","Собери снимок камеры","КАДР ВОССТАНОВЛЕН");
+
+        final App app;
+        final String title,hint,success;
+        Stage(App app,String title,String hint,String success) {
+            this.app=app; this.title=title; this.hint=hint; this.success=success;
+        }
+    }
+    static final Stage[] STAGES=Stage.values();
+    final CodeEditor editor=new CodeEditor();
+    final Paint paint=new Paint();
+    Room room=new Room();
+    Recovery recovery=new Recovery();
     record Button(int x,int y,int w,int h,Runnable action) {}
 
     final Art art=new Art();
@@ -38,8 +56,19 @@ class Game {
         snake=new Snake();
         laser=new Laser();
         puzzle=new FramePuzzle();
+        room=new Room();
+        recovery=new Recovery();
         open(App.NONE);
-        scene(Scene.INTRO);
+        scene(Scene.ROOM);
+    }
+
+    void sit() {scene(Scene.INTRO);}
+
+    boolean done() {return completed==STAGES.length;}
+
+    void solve() {
+        if(scene==Scene.DESKTOP && accepted && !done() && app==STAGES[completed].app && solvedAt<0)
+            solvedAt=time;
     }
 
     void setFocused(boolean value) {
@@ -48,11 +77,16 @@ class Game {
     }
 
     private void pause() {
+        room.stop();
+        paint.release();
         snake.pause();
         puzzle.dragged=-1;
     }
 
     void open(App next) {
+        if(next==App.PHOTO && !done()) return;
+        for(Stage stage:STAGES)
+            if(next==stage.app && (!accepted || done() || stage!=STAGES[completed])) return;
         pause();
         app=next;
         if(next==App.PHOTO) seen=true;
@@ -72,15 +106,16 @@ class Game {
         time+=dt;
         age+=dt;
         switch(scene) {
-            case INTRO -> { if(age>=5) scene(Scene.DESKTOP); }
+            case ROOM -> room.update(dt,this);
+            case INTRO -> { if(age>=1.35) scene(Scene.DESKTOP); }
             case DESKTOP -> {
                 if(solvedAt>=0) {
                     if(time-solvedAt>=0.95) {
                         completed++;
                         solvedAt=-1;
-                        open(completed==3?App.FILES:App.HACK);
+                        open(done()?App.FILES:App.HACK);
                     }
-                } else if(app==App.SNAKE && snake.update(dt)) solvedAt=time;
+                } else if(app==App.SNAKE && snake.update(dt)) solve();
             }
             case REPLY -> {if(age>=5.2) scene(Scene.OUTRO);}
             case OUTRO -> {if(age>=7) scene(Scene.CREDITS);}
@@ -105,22 +140,41 @@ class Game {
         clickArea(x,y,w,24,action);
     }
 
-    void key(int key) {
+    void release(int key) {room.held.remove(key);}
+
+    void typed(int ch) {
+        if(!focused || scene!=Scene.DESKTOP || solvedAt>=0) return;
+        if(app==App.EDITOR && ch>=32 && ch<65535) editor.type((char)ch);
+        if(app==App.ADDRESS && ch>='0' && ch<='9') recovery.digit(ch-'0');
+    }
+
+    void move(int x,int y) {
+        mx=x; my=y;
+        if(focused && scene==Scene.DESKTOP && app==App.PAINT) paint.drag(x,y);
+    }
+
+    void key(int key) {key(key,false,false);}
+
+    void key(int key,boolean shift,boolean shortcut) {
         if(!focused || solvedAt>=0) return;
         if(key==VK_ESCAPE) {
             switch(scene) {
                 case TITLE, CREDITS -> quit=true;
+                case ROOM -> {room.stop();scene(Scene.TITLE);}
                 case INTRO -> scene(Scene.DESKTOP);
                 case DESKTOP -> {
                     switch(app) {
-                        case SNAKE,LASER,FRAME -> open(App.HACK);
+                        case SNAKE,LASER,FRAME,ADDRESS,CODE -> open(App.HACK);
                         case PHOTO -> open(App.FILES);
                         default -> open(App.NONE);
                     }
                 }
                 default -> {}
             }
-        } else if(scene==Scene.DESKTOP && app==App.SNAKE) snake.key(key);
+        } else if(scene==Scene.ROOM) room.press(key,this);
+        else if(scene==Scene.DESKTOP && app==App.EDITOR) editor.key(key,shift,shortcut);
+        else if(scene==Scene.DESKTOP && app==App.ADDRESS) recovery.key(key,this);
+        else if(scene==Scene.DESKTOP && app==App.SNAKE) snake.key(key);
         else if(key==VK_ENTER || key==VK_SPACE) {
             if(scene==Scene.TITLE || scene==Scene.CREDITS) start();
             else if(scene==Scene.INTRO) scene(Scene.DESKTOP);
@@ -130,7 +184,8 @@ class Game {
     void mouse(boolean down) {
         if(!focused || solvedAt>=0 || scene==Scene.REPLY || scene==Scene.OUTRO || scene==Scene.REFUSAL) return;
         if(!down) {
-            if(app==App.FRAME && puzzle.release(mx,my)) solvedAt=time;
+            paint.release();
+            if(app==App.FRAME && puzzle.release(mx,my)) solve();
             return;
         }
         for(int i=buttons.size()-1;i>=0;i--) {
@@ -140,12 +195,18 @@ class Game {
                 return;
             }
         }
+        if(scene==Scene.ROOM) {
+            room.click(mx,my);
+            return;
+        }
         if(scene!=Scene.DESKTOP) return;
         switch(app) {
             case LASER -> {
                 laser.click(mx,my);
-                if(laser.solved) solvedAt=time;
+                if(laser.solved) solve();
             }
+            case PAINT -> paint.press(mx,my);
+            case EDITOR -> editor.click(mx,my);
             case FRAME -> puzzle.press(mx,my);
             case SNAKE -> {if(over(160,99,320,180)) snake.key(VK_SPACE);}
             default -> {}
@@ -158,7 +219,7 @@ class Game {
             desktop.draw(p);
             if(solvedAt>=0) {
                 p.rect(154,283,332,26,PANEL);
-                p.center(new String[]{"ПАКЕТЫ СОБРАНЫ","АРХИВ ОТКРЫТ","КАДР ВОССТАНОВЛЕН"}[completed],320,291,MINT,1);
+                p.center(STAGES[completed].success,320,291,MINT,1);
             }
             return;
         }
@@ -173,6 +234,9 @@ class Game {
             if(time%1<0.7) p.rect(201,187,17,5,PINK);
             button(p,49,222,128,"НАЧАТЬ  >",MINT,this::start);
             p.text("ESC  ВЫХОД",198,231,MUTED);
+        } else if(scene==Scene.ROOM) {
+            room.draw(this,p);
+            clickArea(379,80,105,27,()->room.click(430,169));
         } else if(scene==Scene.INTRO) {
             p.rect(492,331,139,20,INK);
             p.text("ПРОПУСТИТЬ  [ENTER]",504,338,WHITE);
@@ -205,14 +269,8 @@ class Game {
             buttons.clear();
             r.g.drawImage(monitor.image,SCREEN_X,SCREEN_Y,SCREEN_W,SCREEN_H,null);
         } else r.rect(SCREEN_X,SCREEN_Y,SCREEN_W,SCREEN_H,INK);
-        if(scene!=Scene.TITLE) {
-            if(scene==Scene.INTRO && age<2.8) {
-                int x=(int)(-32+430*age/2.8);
-                art.hero(r,x,312,(int)Math.round(Math.sin(age*12)),false);
-            } else {
-                art.seatedHero(r);
-            }
-        }
+        art.ambient(r,time);
+        if(scene!=Scene.TITLE && scene!=Scene.ROOM) art.seatedHero(r);
         if(scene==Scene.OUTRO && age>2) {
             int color=(int)(age*1.6)%2==0?0x387eff:0xff3054;
             int strength=(int)(125*Math.pow(Math.sin(age*1.6*Math.PI),2));
@@ -229,7 +287,7 @@ class Game {
             }
         }
         double zoom=switch(scene) {
-            case INTRO -> smooth((age-3.1)/1.9);
+            case INTRO -> smooth((age-.2)/1.15);
             case OUTRO,REFUSAL -> 1-smooth(age/1.9);
             default -> 0;
         };
