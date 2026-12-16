@@ -7,7 +7,7 @@ import static java.awt.event.KeyEvent.*;
 import static java.awt.event.MouseEvent.*;
 
 public class WindowTest {
-    private final Game game=new Game();
+    private final Game game=new Game(null);
     private final StandardWindow panel=new StandardWindow(game);
     private final BufferedImage frame=new BufferedImage(1400,800,BufferedImage.TYPE_INT_RGB);
 
@@ -32,30 +32,31 @@ public class WindowTest {
 
     private void test() {
         panel.setSize(1280,800);
-        click(170,506);
+        click(170,530);
         if(game.scene!=Game.Scene.ROOM) throw new AssertionError("Вертикальные поля");
         click(860,380);
         for(int i=0;i<136;i++) game.update(1.0/60);
-        if(game.scene!=Game.Scene.INTRO) throw new AssertionError("Мышь в комнате");
+        if(game.scene!=Game.Scene.IN) throw new AssertionError("Мышь в комнате");
         key(VK_ENTER,true);
         key(VK_ENTER,false);
         panel.setSize(1400,720);
         click(1240,110);
-        for(KeyListener listener:panel.getKeyListeners())
-            listener.keyTyped(new KeyEvent(panel,KEY_TYPED,0,0,VK_UNDEFINED,'Q'));
-        if(!game.editor.text().endsWith("Q")) throw new AssertionError("Ввод символов");
-        click(152,104);
-        if(game.app!=Game.App.CHAT) throw new AssertionError("Горизонтальные поля");
-        click(410,558);
-        click(648,238);
-        key(VK_SPACE,true);
-        key(VK_SPACE,true);
-        if(!game.snake.running) throw new AssertionError("Автоповтор клавиши");
-        key(VK_SPACE,false);
-        key(VK_SPACE,true);
-        if(game.snake.running) throw new AssertionError("Пауза");
+        if(game.app!=Game.App.BOOK) throw new AssertionError("Открытие блокнота");
+        click(202,22);
+        if(game.app!=Game.App.MAIL) throw new AssertionError("Горизонтальные поля");
+        click(240,584);
+        if(game.story.step!=Story.Step.NOTE) throw new AssertionError("Принятие заказа");
+        key(VK_ESCAPE,true);
+        key(VK_ESCAPE,true);
+        if(game.scene!=Game.Scene.DESKTOP || game.app!=Game.App.NONE)
+            throw new AssertionError("Автоповтор клавиши");
+        key(VK_ESCAPE,false);
+        click(1240,260);
+        if(game.app!=Game.App.PAINT) throw new AssertionError("Холст");
+        click(340,200);
         draw();
-        System.out.println("OK Swing: scaling, mouse, keyboard, pause");
+        if((frame.getRGB(340,200)&0xffffff)!=Pixel.MINT) throw new AssertionError("Рисование");
+        System.out.println("OK Swing: scaling, mouse, keyboard, notebook, paint");
     }
 
     public static void main(String[] args) throws Exception {

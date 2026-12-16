@@ -15,13 +15,14 @@ public class StandardWindow extends JPanel {
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(()->{
-            JFrame frame=new JFrame("Последний пакет");
+            JFrame frame=new JFrame("Неизвестный отправитель");
             StandardWindow panel=new StandardWindow(new Game());
             Dimension size=Toolkit.getDefaultToolkit().getScreenSize();
-            int scale=size.width>=1300 && size.height>=805?2:1;
-            panel.setPreferredSize(new Dimension(W*scale,H*scale));
+            double scale=Math.max(1,Math.min(2,Math.min((size.width-50.0)/W,(size.height-95.0)/H)));
+            panel.setPreferredSize(new Dimension((int)(W*scale),(int)(H*scale)));
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setContentPane(panel);
+            frame.setMinimumSize(new Dimension(W,H));
             frame.pack();
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
@@ -54,7 +55,7 @@ public class StandardWindow extends JPanel {
                 if(!event.isControlDown() && !event.isMetaDown()) game.typed(event.getKeyChar());
             }
             public void keyPressed(KeyEvent event) {
-                if(!heldKeys.add(event.getKeyCode()) && game.app!=Game.App.EDITOR) return;
+                if(!heldKeys.add(event.getKeyCode())) return;
                 game.key(event.getKeyCode(),event.isShiftDown(),event.isControlDown() || event.isMetaDown());
             }
         });
@@ -93,6 +94,7 @@ public class StandardWindow extends JPanel {
         game.render(screen);
         int width=(int)(W*scale()),height=(int)(H*scale());
         ((Graphics2D)graphics).setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                width<Pixel.WIDTH?RenderingHints.VALUE_INTERPOLATION_BILINEAR:
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         graphics.drawImage(screen.image,(getWidth()-width)/2,(getHeight()-height)/2,width,height,null);
     }

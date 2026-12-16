@@ -15,7 +15,7 @@ public class Main {
     private Game game;
     private Pixel screen;
     private int[] pixels;
-    private final IntBuffer buffer = BufferUtils.createIntBuffer(W*H);
+    private final IntBuffer buffer = BufferUtils.createIntBuffer(WIDTH*HEIGHT);
     private int width, height;
 
     public static void main(String[] args) {
@@ -38,7 +38,7 @@ public class Main {
         if (!glfwInit()) throw new IllegalStateException("Ошибка GLFW");
         var mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
         int w = Math.min(1280,Math.min(mode.width()-50,(mode.height()-90)*16/9));
-        long window = glfwCreateWindow(w,w*9/16,"Последний пакет",0,0);
+        long window = glfwCreateWindow(w,w*9/16,"Неизвестный отправитель",0,0);
         if (window==0) throw new IllegalStateException("Не удалось создать окно OpenGL");
         try {
             glfwMakeContextCurrent(window);
@@ -67,7 +67,7 @@ public class Main {
             });
             glfwSetCharCallback(window,(win,ch)->game.typed(ch));
             glfwSetKeyCallback(window,(win,key,code,action,mods)-> {
-                if(action==GLFW_REPEAT && game.app!=Game.App.EDITOR) return;
+                if(action==GLFW_REPEAT) return;
                 int mapped=switch(key) {
                     case GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER -> VK_ENTER;
                     case GLFW_KEY_ESCAPE -> VK_ESCAPE;
@@ -92,8 +92,8 @@ public class Main {
             glEnable(GL_TEXTURE_2D);
             glBindTexture(GL_TEXTURE_2D,texture);
             glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,W,H,0,GL_BGRA,GL_UNSIGNED_BYTE,0L);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+            glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,WIDTH,HEIGHT,0,GL_BGRA,GL_UNSIGNED_BYTE,0L);
             double last=glfwGetTime();
             boolean firstFrame=true;
             while(!glfwWindowShouldClose(window) && !game.quit) {
@@ -108,6 +108,7 @@ public class Main {
                 glfwSwapBuffers(window);
                 if(firstFrame) {
                     timeout.interrupt();
+                    System.out.println("LWJGL / OpenGL "+glGetString(GL_VERSION)+" / audio: "+game.sound.available);
                     firstFrame=false;
                 }
             }
@@ -116,6 +117,7 @@ public class Main {
             org.lwjgl.glfw.Callbacks.glfwFreeCallbacks(window);
             glfwDestroyWindow(window);
             glfwTerminate();
+            if(game!=null) game.sound.close();
             errors.free();
         }
     }
@@ -127,7 +129,7 @@ public class Main {
     // Один кадр Java2D передаётся в текстуру, OpenGL масштабирует его без размытия.
     private void present() {
         buffer.clear().put(pixels).flip();
-        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,W,H,GL_BGRA,GL_UNSIGNED_BYTE,buffer);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,WIDTH,HEIGHT,GL_BGRA,GL_UNSIGNED_BYTE,buffer);
         glBegin(GL_QUADS);
         glTexCoord2f(0,0); glVertex2f(-1,1);
         glTexCoord2f(1,0); glVertex2f(1,1);

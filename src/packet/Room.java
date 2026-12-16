@@ -6,11 +6,12 @@ import static packet.Pixel.*;
 
 /** Ходьба по комнате с клавиатуры или к выбранной мышью точке. */
 class Room {
-    private enum Target { FLOOR, PC, WINDOW, CAT }
+    private enum Target { FLOOR, PC, WINDOW, CAT, CABINET }
     final HashSet<Integer> held=new HashSet<>();
     double x=103,y=319;
     private double tx=x,ty=y,phase,notice;
-    private boolean left,moving;
+    boolean left;
+    private boolean moving;
     private Target target=Target.FLOOR;
     private String message="";
 
@@ -27,6 +28,7 @@ class Room {
     private Target nearby() {
         if(Math.abs(x-403)<66 && y<336) return Target.PC;
         if(Math.abs(x-223)<46) return Target.CAT;
+        if(x>513) return Target.CABINET;
         if(x<172) return Target.WINDOW;
         return Target.FLOOR;
     }
@@ -45,7 +47,9 @@ class Room {
     void click(int mx,int my) {
         held.clear();
         notice=0;
-        if(mx>=351 && mx<510 && my>=112 && my<310) {
+        if(mx>=525 && mx<631 && my>36 && my<300) {
+            target=Target.CABINET; tx=573; ty=324;
+        } else if(mx>=351 && mx<510 && my>=78 && my<310) {
             target=Target.PC;
             tx=403; ty=311;
         } else if(mx>=190 && mx<=248 && my>=190 && my<235) {
@@ -65,6 +69,7 @@ class Room {
         stop();
         if(what==Target.PC) {game.sit();return;}
         message=switch(what) {
+            case CABINET -> "NYPD. В ФЕВРАЛЕ Я СДАЛ ЖЕТОН. ПАПКИ ОСТАЛИСЬ.";
             case CAT -> "МУР... ХОТЬ КТО-ТО СЕГОДНЯ СПИТ.";
             case WINDOW -> "ДОЖДЬ С САМОГО ВЕЧЕРА. ПОСЛЕДНИЙ ПОЕЗД УШЁЛ.";
             default -> "НУЖНО ПОДОЙТИ К КРЕСЛУ ПОБЛИЖЕ.";
@@ -103,8 +108,8 @@ class Room {
             p.oval((int)tx-5,(int)ty-2,11,4,INK);
         }
         game.art.walk(p,cx,feet,moving?phase:0,left,game.time);
-        p.tint(12,10,280,21,INK,230);
-        p.text("WASD / СТРЕЛКИ  ИЛИ  КЛИК ПО КОМНАТЕ",23,17,WHITE);
+        p.tint(12,10,382,21,INK,230);
+        p.text("WASD / СТРЕЛКИ   E  ДЕЙСТВИЕ   ИЛИ КЛИК ПО МОНИТОРУ",23,17,WHITE);
         boolean active=nearby()==Target.PC;
         int offset=(int)(2*Math.sin(game.time*4));
         p.box(379,83+offset,105,20,INK,active?MINT:BLUE);
@@ -112,13 +117,13 @@ class Room {
         p.rect(428,103+offset,7,2,MINT);
         p.rect(430,105+offset,3,2,MINT);
         if(notice>0) {
-            int w=message.length()*6+24;
+            int w=message.length()*8+24;
             p.box(320-w/2,42,w,23,INK,GOLD);
             p.center(message,320,50,WHITE,1);
         } else if(!moving && !active && nearby()!=Target.FLOOR) {
-            String hint=nearby()==Target.CAT?"[E] КОТ":"[E] ОКНО";
-            p.box(cx-33,feet-118,66,17,INK,EDGE);
-            p.center(hint,cx,feet-113,GOLD,1);
+            String hint=nearby()==Target.CABINET?"[E] ШКАФ":nearby()==Target.CAT?"[E] КОТ":"[E] ОКНО";
+            p.box(cx-33,feet-147,66,17,INK,EDGE);
+            p.fit(hint,cx-31,feet-142,62,GOLD,true);
         }
     }
 }

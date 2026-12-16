@@ -1,256 +1,255 @@
 package packet;
 
 import static packet.Game.App.*;
-import static packet.Game.STAGES;
-import static packet.Game.Scene.*;
 import static packet.Pixel.*;
+import static packet.Story.Step.*;
+import static packet.Story.CLUES;
 
 class Desktop {
-    private final Game game;
-    private static final Game.App[] APPS={CHAT,HACK,FILES,TRASH,EDITOR,PAINT};
-    private static final String[] NAMES={"МЕССЕНДЖЕР","HACK ME","ФАЙЛЫ","КОРЗИНА","CODE","PIXEL LAB"};
-    private static final int[] COLORS={MINT,PINK,GOLD,BLUE,0xaa99ff,0xffac73};
-    Desktop(Game game) {this.game=game;}
+    private final Game g;
+    private static final Game.App[] APPS={MAIL,CASE,BOARD,FILES,BOOK,PAINT};
+    private static final String[] NAMES={"ПОЧТА","ДЕЛО","ДОСКА","ДОСЬЕ","БЛОКНОТ","PIXEL LAB"};
+    private static final String[] REPLIES={"Где вы с Марком прятались от дождя?","Ничего не нашёл. Проверю утром."};
+
+    Desktop(Game game) {g=game;}
 
     void draw(Pixel p) {
-        p.draw(game.art.city.image,0,0);
-        game.art.cityLights(p,game.time);
-        p.rect(0,0,W,21,INK);
-        p.rect(9,6,9,9,MINT);
-        p.rect(12,9,3,3,INK);
-        p.text("NIGHT OS",25,7,WHITE);
-        p.text("СЕТЬ",532,7,MINT);
-        for(int i=0;i<4;i++) p.rect(563+i*4,13-i*2,2,i*2+2,MINT);
-        p.text("02:13",594,7,WHITE);
-        for(int i=0;i<APPS.length;i++) icon(p,i);
-        p.rect(0,338,W,22,INK);
-        if(game.accepted) {
-            p.text("ЗАДАЧА",12,346,MINT);
-            String objective=!game.done()?"HACK ME  /  "+STAGES[game.completed].title:
-                    game.seen?"ОТПРАВЬ КАДР В МЕССЕНДЖЕРЕ":"ОТКРОЙ КАДР В ФАЙЛАХ";
-            p.text(game.scene==REPLY || game.scene==OUTRO?"ПЕРЕДАЧА ЗАВЕРШЕНА":objective,67,346,WHITE);
-        } else p.text("NIGHT OS  /  ЛИЧНЫЙ ПРОФИЛЬ",12,346,MUTED);
-        if(game.app!=NONE && game.scene==DESKTOP) p.text("ESC  НАЗАД",565,346,MUTED);
-        switch(game.app) {
-            case NONE -> {
-                if(!game.accepted) {
-                    p.box(379,274,244,48,PANEL,MINT);
-                    p.text("НОВОЕ СООБЩЕНИЕ",393,284,MINT);
-                    p.text("ZERO  /  ЕСТЬ МИНУТА?",393,302,WHITE);
-                    p.text(">",604,294,MINT);
-                    game.clickArea(379,274,244,48,()->game.open(CHAT));
-                }
+        Story s=g.story;
+        p.draw(g.art.wallpaper.image,0,0);
+        if(g.app==NONE) home(p);
+        else p.tint(0,0,W,H,INK,150);
+        p.rect(0,0,W,24,INK);
+        p.text("NYPD",9,8,GOLD);
+        for(int i=0;i<5;i++) {
+            if(i>0 && i<4 && s.step==ORDER) continue;
+            int k=i,x=48+62*i;
+            boolean selected=g.app==APPS[i];
+            if(selected || g.over(x,2,58,20)) p.rect(x,2,58,20,SOFT);
+            p.fit(NAMES[i],x+2,8,54,selected?GOLD:WHITE,true);
+            g.clickArea(x,2,58,20,()->g.open(APPS[k]));
+        }
+        if(g.canSplit()) {
+            g.row(p,360,2,99,20,g.split()?"Скрыть  /  Tab":"Письмо рядом",g.split(),()->g.reader.toggle(s));
+        }
+        audio(p);
+        p.rect(0,331,W,29,INK);
+        p.rect(0,331,W,1,EDGE);
+        p.text("ЦЕЛЬ >",12,342,GOLD);
+        p.fit(s.step.goal,63,342,334,g.over(0,331,400,29)?GOLD:WHITE,false);
+        g.clickArea(0,331,400,29,g::objective);
+        if(g.demo.active()) g.row(p,403,335,128,20,"Показ  /  Завершить",true,()->g.demo.leave(g));
+        else g.row(p,412,335,116,20,s.easy?"Новичок":"Детектив",false,()->g.open(BOOK));
+        p.fit(g.app==NONE?"ESC  ВСТАТЬ":"ESC  НАЗАД",540,342,94,MUTED,true);
+        g.clickArea(538,331,102,29,g::back);
+        if(g.app==NONE) return;
+        window(p);
+        if(g.split()) g.reader.draw(g,p);
+        switch(g.app) {
+            case MAIL -> mail(p);
+            case CASE -> {
+                if(s.step==MESSAGE) document(p,10,"ЗАКРЫТЬ ЗАПИСЬ",g::next);
+                else g.missions.draw(g,p);
             }
-            case CHAT -> chat(p);
-            case HACK -> hack(p);
+            case BOARD -> g.board.draw(g,p);
+            case NOTES -> notes(p);
             case FILES -> files(p);
-            case PHOTO -> photo(p);
-            case TRASH -> trash(p);
-            case EDITOR -> {
-                window(p,"CODE  /  РЕДАКТОР",0xaa99ff);
-                game.editor.draw(p,game);
-            }
-            case PAINT -> {
-                window(p,"PIXEL LAB  /  ХОЛСТ",GOLD);
-                game.paint.draw(p,game);
-            }
-            case SNAKE,LASER,FRAME,ADDRESS,CODE -> level(p);
+            case READ -> document(p,g.document,"ВЕРНУТЬСЯ",g::back);
+            case FINALE -> finale(p);
+            case PAINT -> g.paint.draw(p,g);
+            case BOOK -> Notebook.draw(g,p);
+            default -> {}
         }
     }
 
-    private void icon(Pixel p,int i) {
-        int y=40+i%4*73,dx=i<4?0:545;
-        p.g.translate(dx,0);
-        Game.App app=APPS[i];
-        if(game.over(6+dx,y-5,83,60) || game.app==app) p.tint(6,y-5,83,60,BLUE,75);
-        game.clickArea(6+dx,y-5,83,60,()->game.open(app));
-        int c=COLORS[i];
-        p.rect(33,y+5,33,29,INK);
+    void audio(Pixel p) {
+        if(!g.sound.available) {p.text("БЕЗ АУДИО",548,8,MUTED);return;}
+        toggle(p,465,"Музыка",g.sound.music,()->{
+            g.sound.music=!g.sound.music;
+            g.sound.background(g.focused);
+            g.save();
+        });
+        toggle(p,551,"Эффекты",g.sound.effects,()->{
+            g.sound.effects=!g.sound.effects;
+            g.save();
+        });
+    }
+
+    private void toggle(Pixel p,int x,String label,boolean on,Runnable action) {
+        if(g.over(x,1,84,22)) p.rect(x,1,84,22,EDGE);
+        p.fit(label+(on?" вкл":" выкл"),x+3,8,78,on?MINT:MUTED,true);
+        g.clickArea(x,1,84,22,action);
+    }
+
+    private void home(Pixel p) {
+        for(int i=0;i<APPS.length;i++) {
+            if(i>=1 && i<=3 && g.story.step==ORDER) continue;
+            int x=i<4?47:590,y=52+(i%4)*69,k=i;
+            if(g.over(x-42,y-10,84,60)) p.tint(x-42,y-10,84,60,BLUE,54);
+            g.clickArea(x-42,y-10,84,60,()->g.open(APPS[k]));
+            icon(p,i,x-17,y);
+            p.center(NAMES[i],x,y+36,WHITE,1);
+        }
+        boolean mail=g.story.step==ORDER || g.story.step==ALERT;
+        if(mail || g.story.step==END) {
+            p.box(374,254,246,60,PANEL,GOLD);
+            p.text(mail?"ВХОДЯЩИЕ  /  ЕВА ЛЕЙН":"ДЕЛО 17  /  ЗАВЕРШЕНО",388,267,GOLD);
+            String title=g.story.step==ALERT?"Ты уже нашёл архив?":"Мой брат пропал";
+            p.text(mail?title:"Открыть итоговую запись",388,288,WHITE);
+            p.text(">",595,283,GOLD,2);
+            g.clickArea(374,254,246,60,g::objective);
+        }
+    }
+
+    private void icon(Pixel p,int i,int x,int y) {
+        p.rect(x+2,y+5,35,26,INK);
         switch(i) {
             case 0 -> {
-                p.rect(30,y+1,33,27,c);
-                p.rect(35,y+26,6,6,c);
-                for(int j=0;j<3;j++) p.rect(37+j*8,y+13,4,4,INK);
-                if(!game.accepted) {
-                    p.oval(55,y-5,14,14,PINK);
-                    p.text("1",60,y-2,INK);
+                p.box(x,y+3,35,25,WHITE,0xe5b475);
+                for(int j=0;j<2;j++) {
+                    p.line(x,y+5+j,x+17,y+17+j,0x765040);
+                    p.line(x+17,y+17+j,x+34,y+5+j,0x765040);
+                }
+                if(g.story.step==ORDER || g.story.step==ALERT) {
+                    p.oval(x+24,y-3,15,15,PINK);
+                    p.text("1",x+29,y+1,INK);
                 }
             }
             case 1 -> {
-                p.box(30,y,35,30,INK,c);
-                p.rect(30,y,35,5,c);
-                p.text(">_",36,y+10,c,2);
+                p.box(x,y+4,35,24,0xbe7948,GOLD);
+                p.box(x+10,y,14,6,INK,GOLD);
+                p.rect(x,y+14,35,2,INK);
+                p.rect(x+14,y+12,7,6,WHITE);
             }
             case 2 -> {
-                p.rect(30,y+1,15,7,0xdb865d);
-                p.rect(30,y+5,35,25,0xdb865d);
-                p.rect(33,y+8,29,13,WHITE);
-                p.rect(30,y+12,35,18,c);
-                p.rect(52,y+16,9,3,INK);
-            }
-            case 4 -> {
-                p.box(29,y,36,31,INK,c);
-                p.rect(29,y,36,5,c);
-                p.text("</>",33,y+14,c);
-                p.rect(52,y+21,7,2,MINT);
-            }
-            case 5 -> {
-                p.box(31,y,32,31,INK,c);
-                int[] hues={PINK,GOLD,MINT,BLUE};
-                for(int j=0;j<4;j++) p.rect(35+j%2*13,y+4+j/2*12,11,10,hues[j]);
+                p.box(x,y,35,28,0x704638,GOLD);
+                p.rect(x+4,y+4,10,14,WHITE);
+                p.rect(x+21,y+12,10,12,WHITE);
+                p.line(x+8,y+7,x+26,y+16,PINK);
+                p.line(x+8,y+8,x+26,y+17,PINK);
             }
             case 3 -> {
-                p.rect(35,y+6,25,25,c);
-                p.rect(32,y+2,31,4,WHITE);
-                p.rect(42,y-1,10,3,c);
-                for(int j=0;j<3;j++) p.rect(40+j*6,y+11,3,15,0x345071);
+                p.rect(x,y,15,8,0xd78b51);
+                p.rect(x,y+4,35,23,0xd78b51);
+                p.rect(x+3,y+7,29,14,WHITE);
+                p.rect(x,y+11,35,17,GOLD);
+                p.rect(x+21,y+16,9,3,INK);
             }
-        }
-        p.center(NAMES[i],48,y+42,INK,1);
-        p.center(NAMES[i],47,y+41,WHITE,1);
-        p.g.translate(-dx,0);
-    }
-
-    private void window(Pixel p,String title,int color) {
-        p.tint(111,47,434,280,INK,135);
-        p.box(104,40,432,278,PANEL,EDGE);
-        p.rect(105,41,430,26,SOFT);
-        p.rect(105,41,4,26,color);
-        p.text(title,119,51,WHITE);
-        if(game.scene==DESKTOP) {
-            p.rect(510,45,19,18,game.over(510,45,19,18)?PINK:EDGE);
-            p.text("X",517,51,WHITE);
-            game.clickArea(510,45,19,18,()->game.open(NONE));
+            case 4 -> {
+                p.box(x+3,y-2,30,32,0xc4854d,GOLD);
+                p.rect(x+7,y-1,2,30,0x62382b);
+                p.rect(x+13,y+4,15,12,WHITE);
+                for(int j=0;j<3;j++) p.rect(x+15,y+6+j*3,11,1,0x806344);
+                p.rect(x+24,y+22,4,10,PINK);
+                for(int j=0;j<4;j++) p.rect(x,y+3+j*7,6,2,MUTED);
+            }
+            case 5 -> {
+                p.box(x,y,35,28,INK,WHITE);
+                for(int j=0;j<4;j++) p.rect(x+5+j%2*13,y+4+j/2*11,12,10,new int[]{PINK,GOLD,MINT,BLUE}[j]);
+            }
         }
     }
 
-    private void chat(Pixel p) {
-        window(p,"МЕССЕНДЖЕР  /  ZERO",MINT);
-        boolean sent=game.scene==REPLY || game.scene==OUTRO || game.scene==CREDITS;
-        boolean blocked=sent && (game.scene!=REPLY || game.age>=3.3);
-        p.rect(119,85,32,32,SOFT);
-        p.text("Z",128,91,blocked?MUTED:MINT,3);
-        p.text("ZERO",163,85,WHITE,2);
-        p.text(blocked?"НЕ В СЕТИ":"В СЕТИ",163,106,blocked?MUTED:MINT);
-        p.rect(119,129,344,52,SOFT);
-        p.text("ЕСТЬ МИНУТА? КАМЕРА НА СТАНЦИИ 07 УПАЛА.",130,139,WHITE);
-        p.text("ОСТАЛСЯ ОДИН БИТЫЙ КАДР. ВОССТАНОВИ ЕГО",130,153,WHITE);
-        p.text("И ПРИШЛИ МНЕ. ЗАПЛАЧУ СРАЗУ.",130,167,WHITE);
-        if(!game.accepted) {
-            p.text("ПРИНЯТЬ ЗАКАЗ?",119,227,MUTED);
-            game.button(p,119,268,129,"ПРИНЯТЬ",MINT,game::accept);
-            game.button(p,262,268,128,"ОТКАЗАТЬСЯ",PINK,game::decline);
-        } else if(sent) {
-            p.rect(334,192,185,26,0x215059);
-            p.text("ОТПРАВЛЕНО  /  CAM07.PNG",345,202,MINT);
-            if(game.age>1.3 || blocked) {
-                p.rect(119,229,299,27,SOFT);
-                p.text("ОТЛИЧНО. МОЛОДЕЦ. ДАЛЬШЕ МЫ САМИ.",130,239,WHITE);
-            }
-            if(blocked) p.center("ZERO ДОБАВИЛ ВАС В ЧЁРНЫЙ СПИСОК",320,282,PINK,1);
-            else if(game.age<1.3) p.text("ZERO ПЕЧАТАЕТ...",119,237,MUTED);
-        } else {
-            p.rect(299,195,220,28,0x215059);
-            p.text("БЕРУСЬ. СКИНУ, КАК БУДЕТ ГОТОВО.",307,206,MINT);
-            if(game.seen) game.button(p,315,267,204,"ОТПРАВИТЬ CAM07.PNG  >",MINT,game::send);
-            else if(game.done()) game.button(p,315,267,204,"ОТКРЫТЬ ФАЙЛЫ",GOLD,()->game.open(FILES));
-            else game.button(p,315,267,204,"ЗАПУСТИТЬ HACK ME  >",MINT,()->game.open(HACK));
-        }
+    private void window(Pixel p) {
+        boolean small=g.app==PAINT;
+        int x=small?104:14,y=small?40:30,w=g.split()?411:W-2*x;
+        String title=switch(g.app) {
+            case MAIL -> "ПОЧТА   /   ЕВА ЛЕЙН";
+            case BOARD -> "ДОСКА РАССЛЕДОВАНИЯ   /   УЛИКИ  "+g.story.count();
+            case NOTES -> "ДОСКА РАССЛЕДОВАНИЯ   /   ВЫВОДЫ";
+            case FILES -> "ДОСЬЕ   /   СОБРАННЫЕ МАТЕРИАЛЫ";
+            case READ -> "ДОКУМЕНТ   /   "+String.format("%02d",g.document+1);
+            case PAINT -> "PIXEL LAB";
+            case BOOK -> "БЛОКНОТ ДЕЙСТВИЙ   /   НОА РИД";
+            case FINALE -> "АКТ I   /   ДЕЛО 17";
+            default -> g.story.step.goal;
+        };
+        p.rect(x+3,y+3,w,321-y,INK);
+        p.box(x,y,w,321-y,PANEL,EDGE);
+        p.rect(x+1,y+1,w-2,25,SOFT);
+        p.rect(x+1,y+1,4,25,GOLD);
+        p.fit(title,x+15,y+9,w-49,WHITE,false);
+        int right=x+w-27;
+        p.rect(right,y+4,20,18,g.over(right,y+4,20,18)?PINK:EDGE);
+        p.text("X",right+8,y+10,WHITE);
+        g.clickArea(right,y+4,20,18,g::back);
     }
 
-    private void hack(Pixel p) {
-        window(p,"HACK ME  /  ВОССТАНОВЛЕНИЕ",PINK);
-        if(!game.accepted) {
-            p.center(">_",320,130,PINK,3);
-            p.center("НЕТ АКТИВНЫХ ЗАКАЗОВ",320,182,WHITE,1);
-            p.center("ОЧЕРЕДЬ ПУСТА",320,204,MUTED,1);
-            return;
-        }
-        p.text("CAM07.RAW",123,81,WHITE,2);
-        p.text("ЭТАПЫ  "+game.completed+"/"+STAGES.length,446,86,MUTED);
-        for(int i=0;i<STAGES.length;i++) {
-            var stage=STAGES[i];
-            int y=104+i*34;
-            boolean ready=game.completed==i,done=game.completed>i;
-            int color=done?MINT:ready?PINK:MUTED;
-            p.box(122,y,396,31,ready && game.over(122,y,396,31)?EDGE:SOFT,ready?color:SOFT);
-            p.text("0"+(i+1),132,y+9,color,2);
-            p.text(stage.title,169,y+5,WHITE);
-            p.text(stage.hint.toUpperCase(java.util.Locale.ROOT),169,y+18,MUTED);
-            p.text(done?"ГОТОВО":ready?"ЗАПУСК  >":"ЗАКРЫТО",449,y+12,color);
-            if(ready) game.clickArea(122,y,396,31,()->game.open(stage.app));
-        }
-        if(game.done()) game.button(p,122,280,214,"ПЕРЕЙТИ В ФАЙЛЫ  >",MINT,()->game.open(FILES));
-        else p.text("ВЫБЕРИ ДОСТУПНЫЙ ЭТАП",123,286,MUTED);
-    }
-
-    private void level(Pixel p) {
-        window(p,"HACK ME  /  "+STAGES[game.completed].title,PINK);
-        p.text("< К ЭТАПАМ",122,83,MINT);
-        game.clickArea(115,72,86,24,()->game.open(HACK));
-        String hint;
-        switch(game.app) {
-            case SNAKE -> {
-                game.snake.draw(p,game.time);
-                if(game.snake.started && !game.snake.running && game.snake.score<5) {
-                    p.center("ПАУЗА",320,83,GOLD,1);
-                    hint="ПРОБЕЛ ИЛИ КЛИК ПО ПОЛЮ - ПРОДОЛЖИТЬ";
-                } else hint="СТРЕЛКИ / WASD - ХОД     ПРОБЕЛ - ПАУЗА";
-            }
-            case ADDRESS -> {
-                game.recovery.address(p,game);
-                hint="ЦИФРЫ ИЛИ КНОПКИ + И -     ENTER ДЛЯ ПРОВЕРКИ";
-            }
-            case CODE -> {
-                game.recovery.code(p,game);
-                hint="НАЖМИ НА ФРАГМЕНТ И СРАВНИ РЕЗУЛЬТАТ.";
-            }
-            case LASER -> {
-                game.laser.draw(p,game.mx,game.my);
-                hint="ПОВОРАЧИВАЙ ЗЕРКАЛА КЛИКОМ. СОЕДИНИ IN И OUT.";
+    private void mail(Pixel p) {
+        switch(g.story.step) {
+            case ORDER -> document(p,0,"ПРИНЯТЬ ЗАКАЗ",g::next);
+            case ALERT -> document(p,11,"СВЕРИТЬ ОПИСИ",g::next);
+            case ANSWER -> {
+                p.text("Ты уже нашёл архив?",36,79,GOLD,2);
+                p.wrap(CLUES[11].body().substring(CLUES[11].body().indexOf('\n')+1),36,114,87,14,WHITE);
+                p.text("ЧТО ОТВЕТИТЬ?   /   ФАЙЛ ОСТАНЕТСЯ У РИДА",36,206,MINT);
+                for(int i=0;i<2;i++) {
+                    int choice=i;
+                    g.button(p,36,231+i*35,563,REPLIES[i],GOLD,()->{
+                        g.story.reply=choice;
+                        g.next();
+                    });
+                }
             }
             default -> {
-                game.puzzle.draw(p,game.art.photo.image,game.mx,game.my);
-                hint="ПЕРЕТАЩИ ФРАГМЕНТ НА ДРУГОЙ, ЧТОБЫ ПОМЕНЯТЬ ИХ.";
+                p.text("ВХОДЯЩИЕ",36,78,GOLD,2);
+                g.row(p,36,120,560,26,"23:12   Ева Лейн     Мой брат пропал",false,()->g.read(0));
+                if(g.story.has(11))
+                    g.row(p,36,152,560,26,"23:47   Ева Лейн     Ты уже нашёл архив?",false,()->g.read(11));
+                if(g.story.step==END) {
+                    g.row(p,36,184,560,26,"23:49   Рид          "+REPLIES[g.story.reply],false,()->g.open(FINALE));
+                }
+                g.button(p,36,272,169,"К ТЕКУЩЕЙ ЦЕЛИ",GOLD,g::objective);
             }
         }
-        p.center(hint,320,294,MUTED,1);
+    }
+
+    private void document(Pixel p,int id,String label,Runnable action) {
+        Story.Clue c=CLUES[id];
+        p.text(c.title(),36,76,GOLD,2);
+        p.text(c.detail(),450,81,MUTED);
+        p.rect(36,105,562,1,EDGE);
+        p.wrap(c.body(),36,123,91,14,WHITE);
+        g.button(p,36,280,174,label,GOLD,action);
+        if(g.app==READ) {
+            g.button(p,225,280,161,"К ТЕКУЩЕЙ ЦЕЛИ",BLUE,g::objective);
+            if(g.story.step!=MESSAGE && g.story.step!=ALERT && g.story.step!=ANSWER && g.story.step!=END)
+                g.button(p,402,280,182,"Рядом с заданием",MINT,()->{
+                    g.reader.show(id);
+                    g.objective();
+                });
+        }
     }
 
     private void files(Pixel p) {
-        window(p,"ФАЙЛЫ  /  ЗАГРУЗКИ",GOLD);
-        if(!game.accepted) {
-            p.center("ЗАГРУЗОК ПОКА НЕТ",320,173,MUTED,1);
-            return;
-        }
-        p.text("СТАНЦИЯ 07",127,98,WHITE,2);
-        p.rect(126,133,389,39,SOFT);
-        p.text("CAM07.RAW",139,149,WHITE);
-        p.text("ПОВРЕЖДЁН",441,149,PINK);
-        if(game.done()) {
-            p.box(126,182,389,39,game.over(126,182,389,39)?EDGE:SOFT,MINT);
-            p.text("CAM07.PNG",139,198,MINT);
-            p.text("ОТКРЫТЬ  >",438,198,MINT);
-            game.clickArea(126,182,389,39,()->game.open(PHOTO));
-        } else {
-            p.text("ФАЙЛ НЕ УДАЁТСЯ ПРОЧИТАТЬ.",127,193,MUTED);
-            game.button(p,127,254,182,"ОТКРЫТЬ HACK ME",GOLD,()->game.open(HACK));
+        p.text("Выберите документ. Улики сохраняются автоматически.",34,76,MUTED);
+        for(int i=0;i<g.story.count();i++) {
+            int id=i;
+            g.row(p,34+i%2*291,100+i/2*33,277,28,
+                String.format("%02d  ",i+1)+CLUES[i].title()+"  /  "+CLUES[i].detail(),false,()->g.read(id));
         }
     }
 
-    private void photo(Pixel p) {
-        window(p,"ПРОСМОТР  /  CAM07.PNG",GOLD);
-        p.g.drawImage(game.art.photo.image,170,79,470,235,0,0,300,156,null);
-        p.center("МОЯ КУРТКА... НО Я ТАМ НИКОГДА НЕ БЫЛ.",320,249,WHITE,1);
-        game.button(p,229,276,182,"ВЕРНУТЬСЯ В ЧАТ  >",MINT,()->game.open(CHAT));
+    private void notes(Pixel p) {
+        int y=74;
+        for(int i=0;i<Board.LINKS.length;i++) if(g.story.linked[i]) {
+            Board.Link l=Board.LINKS[i];
+            p.text(String.format("%02d + %02d",l.a()+1,l.b()+1),33,y,GOLD);
+            p.fit(l.correct(),100,y,499,WHITE,false);
+            y+=24;
+        }
+        if(y==74) p.text("Здесь появятся подтверждённые выводы.",33,78,MUTED);
+        g.button(p,33,279,145,"К КАРТОЧКАМ",GOLD,g::back);
     }
 
-    private void trash(Pixel p) {
-        window(p,"КОРЗИНА  /  ЗАМЕТКА.TXT",BLUE);
-        p.text("ЧЕРНОВИК",129,104,WHITE,2);
-        p.text("ЕСЛИ ZERO СНОВА НАПИШЕТ, ЗАКРОЙ ЧАТ.",129,156,GOLD);
-        p.text("ОН ОБЕЩАЛ УДАЛИТЬ ЗАПИСЬ.",129,182,WHITE);
-        p.text("ПОХОЖЕ, Я УЖЕ ОДНАЖДЫ ЕМУ ПОВЕРИЛ.",129,198,WHITE);
-        p.text("УДАЛЕНО ВЧЕРА В 02:13",129,272,MUTED);
+    private void finale(Pixel p) {
+        boolean asked=g.story.reply==0;
+        p.text("НЕИЗВЕСТНЫЙ ОТПРАВИТЕЛЬ",36,72,GOLD,2);
+        p.text("РИД    "+REPLIES[g.story.reply],36,107,MINT);
+        p.text(asked?"ЕВА    Какая разница? У нас дома. Пришли файл.":"ЕВА    Тогда откуда я знаю, что файл на МАЯКЕ?",36,127,PINK);
+        String line=asked?"На фото был вокзал. Ответ не совпал.":"Я ни разу не называл сервер.";
+        p.wrap(line+" Я набрал номер из старого справочника. Ева ответила сонным голосом: «Мистер Рид? Я вам сегодня писала только один раз».\nМарк ушёл в укрытие. В майской описи кто-то подменил номер пломбы и оформил выдачу за моей подписью. Её скопировали с январского протокола вместе с кляксой от моей ручки.\nЯ убрал копию в сейф. Утром мы с Евой идём в хранилище за оригиналом. На этот раз без почты.",36,151,92,12,WHITE);
+        g.button(p,36,283,161,"ВЕРНУТЬСЯ В ДЕЛО",BLUE,g::back);
+        g.button(p,212,283,156,"ЗАКОНЧИТЬ АКТ",GOLD,()->{g.open(NONE);g.back();});
+        p.fit("КОНЕЦ ПЕРВОГО АКТА",449,292,156,GOLD,false);
     }
 }

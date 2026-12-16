@@ -2,39 +2,25 @@ package packet;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
 
 /** Координаты всех сцен заданы в пикселях виртуального экрана. */
 class Pixel {
     static final int W = 640, H = 360;
-    static final int INK = 0x0b1021, PANEL = 0x151d36, SOFT = 0x202c49,
-            EDGE = 0x394d70, WHITE = 0xe9f3ff, MUTED = 0x9caecc,
-            MINT = 0x64f3ce, PINK = 0xff758e, GOLD = 0xffc478, BLUE = 0x72bcff;
-    final BufferedImage image = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
-    final Graphics2D g = image.createGraphics();
-    private static final Map<Character, int[]> letters = new HashMap<>();
+    static final int INK = 0x09131f, PANEL = 0x112237, SOFT = 0x1b344c,
+            EDGE = 0x39536a, WHITE = 0xf6edd9, MUTED = 0xabc0cd,
+            MINT = 0x7dd5be, PINK = 0xf77760, GOLD = 0xf4ba62, BLUE = 0x72bcff;
+    // Один игровой пиксель занимает 2 на 2 точки. Буквы рисуем в полном разрешении.
+    static final int WIDTH=W*2, HEIGHT=H*2;
+    final BufferedImage image=new BufferedImage(WIDTH,HEIGHT,BufferedImage.TYPE_INT_ARGB);
+    final Graphics2D g=image.createGraphics();
+    private static final Font BODY=new Font(Font.SANS_SERIF,Font.PLAIN,11);
+    private static final Font MONO=new Font(Font.MONOSPACED,Font.PLAIN,10);
 
-    // Каждая цифра кодирует одну строку символа шириной 5 пикселей.
-    static {
-        font("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-            "EHHVHHH UHHUHHU EHGGGHE UHHHHHU VGGUGGV VGGUGGG EHGNHHE HHHVHHH E44444E 72222IC HIKOKIH GGGGGGV HRLLHHH HPPLJHH EHHHHHE UHHUGGG EHHHLID UHHUKIH FGGE11U V444444 HHHHHHE HHHHHA4 HHHLLLA HHA4AHH HHA4444 V1248GV");
-        font("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
-            "EHHVHHH VGGUHHU UHHUHHU VGGGGGG 79999VH VGGUGGV A0VGUGV LLA4ALL U11611U HHJLPHH A4HJLPH HIKOKIH 799999H HRLLHHH HHHVHHH EHHHHHE VHHHHHH UHHUGGG EHGGGHE V444444 HHA421U 4ELLLE4 HHA4AHH IIIIIV1 HHHF111 LLLLLLV LLLLLV1 O88E99E HHHTLLT GGGUHHU EH171HE ILLTLLI FHHF59H");
-        font("0123456789", "EHJLPHE 4C4444E EH1248V U1161HU 26AIV22 VGGU1HU EGGUHHE V124888 EHHEHHE EHHF11E");
-        font(".,:;!?-+/\\()[]<>_=\"%#|*@", "0000066 0000064 0660660 0660664 4444404 EH12404 000V000 004V400 11248GG GG84211 2488842 8422248 E88888E E22222E 1248421 G84248G 000000V 00V0V00 AA00000 HI2489H AAVAVAA 4444444 0AEVEA0 EHLNNGE");
-        font("abcdefghijklmnopqrstuvwxyz",
-            "00E1FHF GGUHHHU 00EGGGE 11FHHHF 00EHVGE 6898S88 0FHHF1E GGUHHHH 40C444E 20222IC GGIKOKI C44444E 00QLLLL 00UHHHH 00EHHHE 0UHHUGG 0FHHF11 00MOHGG 00FGE1U 88S8886 00HHHHF 00HHHA4 00HHLLA 00HA4AH 0HHHF1E 00V248V");
-        font("абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
-            "00E1FHF 16GUHHE 00UHUHU 00VGGGG 00EAAVH 00EHVGE A0EHVGE 00LE4EL 00U161U 00HJLPH A4HJLPH 00IKOKI 007999H 00HRLLH 00HHVHH 00EHHHE 00VHHHH 0UHHUGG 00EGGGE 00V4444 0HHHF1E 44ELLE4 00HA4AH 0IIIIV1 00HHF11 00LLLLV 0LLLLV1 00O8E9E 00HTLLT 00GUHHU 00EH71E 00ILTLI 00FHF9H");
-        font("{}'&$^~"+(char)96, "3448443 O44244O 4420000 CL8KJID 4FLE5U4 4AH0000 0009M00 8420000");
-    }
-
-    private static void font(String symbols, String encoded) {
-        String[] glyphs = encoded.split(" ");
-        for (int i = 0; i < symbols.length(); i++) {
-            letters.put(symbols.charAt(i), glyphs[i].chars().map(c -> Character.digit(c,32)).toArray());
-        }
+    Pixel() {
+        g.scale(2,2);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
     }
 
     void rect(int x,int y,int w,int h,int color) {
@@ -61,23 +47,65 @@ class Pixel {
         g.setPaint(new GradientPaint(x,y,new Color(a),x,y+h,new Color(b)));
         g.fillRect(x,y,w,h);
     }
-    void text(String s,int x,int y,int color) { text(s,x,y,color,1); }
+    private Font font(int scale) {
+        return scale==1?BODY:BODY.deriveFont(Font.BOLD,scale*9f);
+    }
+
+    private float width(String s,Font font) {
+        return (float)font.getStringBounds(s,g.getFontRenderContext()).getWidth();
+    }
+
+    void text(String s,int x,int y,int color) {text(s,x,y,color,1);}
+
     void text(String s,int x,int y,int color,int scale) {
+        drawText(s,x,y,color,font(scale));
+    }
+
+    private void drawText(String s,float x,int y,int color,Font font) {
         g.setColor(new Color(color));
-        for (int i=0;i<s.length();i++,x+=6*scale) {
-            int[] rows = letters.get(s.charAt(i));
-            if (rows == null) rows=letters.get(Character.toUpperCase(s.charAt(i)));
-            if (rows == null) continue;
-            for (int row=0;row<rows.length;row++) {
-                for (int col=0;col<5;col++) {
-                    if ((rows[row] & (16 >> col)) != 0)
-                        g.fillRect(x+col*scale,y+row*scale,scale,scale);
-                }
+        g.setFont(font);
+        g.drawString(s,x,y+font.getSize2D()*.72f);
+    }
+
+    void center(String s,int x,int y,int color,int scale) {
+        Font f=font(scale);
+        drawText(s,x-width(s,f)/2,y,color,f);
+    }
+
+    // Заголовки и кнопки ограничены шириной своего поля.
+    void fit(String s,int x,int y,int max,int color,boolean centered) {
+        Font f=BODY;
+        float w=width(s,f);
+        if(w>max) f=f.deriveFont(f.getSize2D()*max/w);
+        drawText(s,centered?x+(max-width(s,f))/2:x,y,color,f);
+    }
+
+    void mono(String s,int x,int y,int color) {
+        drawText(s,x,y,color,MONO);
+    }
+
+    ArrayList<String> lines(String text,int maxWidth) {
+        ArrayList<String> result=new ArrayList<>();
+        for(String paragraph:text.split("\n")) {
+            String line="";
+            for(String word:paragraph.split(" ")) {
+                String candidate=line.isEmpty()?word:line+" "+word;
+                if(width(candidate,BODY)>maxWidth && !line.isEmpty()) {
+                    result.add(line);
+                    line=word;
+                } else line=candidate;
             }
+            result.add(line);
+        }
+        return result;
+    }
+
+    void wrap(String text,int x,int y,int columns,int spacing,int color) {
+        for(String line:lines(text,columns*6)) {
+            text(line,x,y,color);
+            y+=spacing;
         }
     }
-    void center(String s,int x,int y,int color,int scale) {
-        text(s,x-(s.length()*6-1)*scale/2,y,color,scale);
-    }
-    void draw(BufferedImage img,int x,int y) { g.drawImage(img,x,y,null); }
+
+    void draw(BufferedImage img,int x,int y) {g.drawImage(img,x,y,W,H,null);}
 }
