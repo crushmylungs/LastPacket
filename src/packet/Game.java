@@ -12,7 +12,7 @@ import static packet.Game.Scene.*;
 
 class Game {
     enum Scene { TITLE, ROOM, IN, DESKTOP, OUT }
-    enum App { NONE, MAIL, CASE, BOARD, NOTES, FILES, READ, BOOK, PAINT, FINALE }
+    enum App { NONE, MAIL, CASE, BOARD, NOTES, FILES, READ, BOOK, PAINT, CHAT_LOG, FINALE }
     record Button(int x,int y,int w,int h,Runnable action) {}
 
     final Art art=new Art();
@@ -51,7 +51,6 @@ class Game {
     void difficulty(Pixel p,int x,int y) {
         button(p,x,y,120,story.easy?"Новичок   ⇄":"Детектив   ⇄",story.easy?MINT:GOLD,()->{
             story.easy=!story.easy;
-            missions.difficultyChanged();
             save();
         });
     }
@@ -135,7 +134,7 @@ class Game {
         else sound.success();
         objective();
         // Письма и запись Марка игрок уже прочёл в соответствующем окне.
-        boolean alreadyRead=story.step==NOTE || story.step==ALERT || story.step==COMPARE;
+        boolean alreadyRead=story.step==CHAT || story.step==ALERT || story.step==COMPARE;
         if(story.count()>before && !alreadyRead) read(story.count()-1);
     }
 
@@ -234,6 +233,8 @@ class Game {
         for(int i=buttons.size()-1;i>=0;i--) {
             Button b=buttons.get(i);
             if(over(b.x,b.y,b.w,b.h)) {
+                // Второй быстрый клик не должен нажать кнопку от предыдущего кадра.
+                buttons.clear();
                 sound.click();
                 b.action.run();
                 return;

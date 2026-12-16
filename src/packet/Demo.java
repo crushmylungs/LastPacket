@@ -34,8 +34,7 @@ class Demo {
         Story s=new Story();
         s.step=step;
         s.easy=g.story.easy;
-        if(step.ordinal()>SEARCH.ordinal()) s.found=3;
-        if(step==END) s.reply=0;
+        if(step==END) {s.question=0; s.followUp=0; s.reply=0;}
         for(int i=0;i<Board.LINKS.length;i++)
             s.linked[i]=Board.LINKS[i].step().ordinal()<step.ordinal();
         g.story=s;
@@ -74,7 +73,7 @@ class Demo {
         for(int i=0;i<steps.length;i++) {
             Story.Step step=steps[i];
             String label=step.goal.substring(step.goal.indexOf('/')+1).strip();
-            g.row(p,20+i/11*304,60+i%11*22,296,20,(i+1)+".  "+label,step==g.story.step,()->show(g,step));
+            g.row(p,20+i/9*304,60+i%9*27,296,24,(i+1)+".  "+label,step==g.story.step,()->show(g,step));
         }
         g.button(p,20,317,130,"Закрыть  /  Esc",BLUE,()->toggle(g));
         if(active()) g.button(p,164,317,200,"Вернуться к своей партии",GOLD,()->leave(g));

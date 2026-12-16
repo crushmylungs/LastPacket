@@ -9,7 +9,20 @@ class Desktop {
     private final Game g;
     private static final Game.App[] APPS={MAIL,CASE,BOARD,FILES,BOOK,PAINT};
     private static final String[] NAMES={"ПОЧТА","ДЕЛО","ДОСКА","ДОСЬЕ","БЛОКНОТ","PIXEL LAB"};
-    private static final String[] REPLIES={"Где вы с Марком прятались от дождя?","Ничего не нашёл. Проверю утром."};
+    private static final String[] OPENING={"Где вы с Марком прятались от дождя?","Ничего не нашёл. Проверю утром."};
+    private static final String[] FIRST_REPLY={
+        "Под часами старого вокзала. Марк тогда промок до нитки. Теперь пришли файл.",
+        "Утром поздно. МАЯК принял его в 21:33. Проверь ещё раз."
+    };
+    private static final String[][] QUESTIONS={
+        {"А чем пахло в тот день на вокзале?","Кого вы там ждали?"},
+        {"Кто назвал вам время доставки?","Чем пахло на вокзале, когда вы прятались от дождя?"}
+    };
+    private static final String[][] RESPONSES={
+        {"Краской. Там ведь снимали кино. Зачем ты тянешь?","Джо. Она обещала принести опись. Где файл?"},
+        {"У меня в руках вторая страница. Хочешь, прочту номер пломбы?","Какая разница? У тебя осталось пять минут, Рид."}
+    };
+    private static final String[] REPLIES={"Я сам перезвоню. По почте ничего не отправлю.","Дайте мне до утра. Я ещё раз всё проверю."};
 
     Desktop(Game game) {g=game;}
 
@@ -46,6 +59,7 @@ class Desktop {
         if(g.split()) g.reader.draw(g,p);
         switch(g.app) {
             case MAIL -> mail(p);
+            case CHAT_LOG -> conversation(p);
             case CASE -> {
                 if(s.step==MESSAGE) document(p,10,"ЗАКРЫТЬ ЗАПИСЬ",g::next);
                 else g.missions.draw(g,p);
@@ -153,7 +167,7 @@ class Desktop {
         boolean small=g.app==PAINT;
         int x=small?104:14,y=small?40:30,w=g.split()?411:W-2*x;
         String title=switch(g.app) {
-            case MAIL -> "ПОЧТА   /   ЕВА ЛЕЙН";
+            case MAIL, CHAT_LOG -> "ПОЧТА   /   ЕВА ЛЕЙН";
             case BOARD -> "ДОСКА РАССЛЕДОВАНИЯ   /   УЛИКИ  "+g.story.count();
             case NOTES -> "ДОСКА РАССЛЕДОВАНИЯ   /   ВЫВОДЫ";
             case FILES -> "ДОСЬЕ   /   СОБРАННЫЕ МАТЕРИАЛЫ";
@@ -178,25 +192,15 @@ class Desktop {
         switch(g.story.step) {
             case ORDER -> document(p,0,"ПРИНЯТЬ ЗАКАЗ",g::next);
             case ALERT -> document(p,11,"СВЕРИТЬ ОПИСИ",g::next);
-            case ANSWER -> {
-                p.text("Ты уже нашёл архив?",36,79,GOLD,2);
-                p.wrap(CLUES[11].body().substring(CLUES[11].body().indexOf('\n')+1),36,114,87,14,WHITE);
-                p.text("ЧТО ОТВЕТИТЬ?   /   ФАЙЛ ОСТАНЕТСЯ У РИДА",36,206,MINT);
-                for(int i=0;i<2;i++) {
-                    int choice=i;
-                    g.button(p,36,231+i*35,563,REPLIES[i],GOLD,()->{
-                        g.story.reply=choice;
-                        g.next();
-                    });
-                }
-            }
+            case ANSWER -> conversation(p);
             default -> {
                 p.text("ВХОДЯЩИЕ",36,78,GOLD,2);
                 g.row(p,36,120,560,26,"23:12   Ева Лейн     Мой брат пропал",false,()->g.read(0));
                 if(g.story.has(11))
                     g.row(p,36,152,560,26,"23:47   Ева Лейн     Ты уже нашёл архив?",false,()->g.read(11));
                 if(g.story.step==END) {
-                    g.row(p,36,184,560,26,"23:49   Рид          "+REPLIES[g.story.reply],false,()->g.open(FINALE));
+                    if(g.story.question>=0) g.row(p,36,184,560,26,"23:49   Рид          Открыть переписку",false,()->g.open(CHAT_LOG));
+                    else g.row(p,36,184,560,26,"23:49   Рид          "+OPENING[g.story.reply],false,()->g.open(FINALE));
                 }
                 g.button(p,36,272,169,"К ТЕКУЩЕЙ ЦЕЛИ",GOLD,g::objective);
             }
@@ -241,13 +245,58 @@ class Desktop {
         g.button(p,33,279,145,"К КАРТОЧКАМ",GOLD,g::back);
     }
 
+    private void message(Pixel p,int y,boolean reed,String line) {
+        int x=reed?67:33;
+        p.rect(x,y,539,24,reed?0x204849:SOFT);
+        p.text(reed?"РИД":"ЕВА ?",x+8,y+8,reed?MINT:GOLD);
+        p.fit(line,x+55,y+8,476,WHITE,false);
+    }
+
+    private void conversation(Pixel p) {
+        Story s=g.story;
+        message(p,63,false,"Ты уже нашёл архив? Вышли его сюда. И больше не звони.");
+        String[] options=OPENING;
+        if(s.question>=0) {
+            message(p,90,true,OPENING[s.question]);
+            message(p,117,false,FIRST_REPLY[s.question]);
+            options=QUESTIONS[s.question];
+        }
+        if(s.followUp>=0) {
+            message(p,144,true,QUESTIONS[s.question][s.followUp]);
+            message(p,171,false,RESPONSES[s.question][s.followUp]);
+            options=REPLIES;
+        }
+        if(s.step==END) {
+            message(p,198,true,REPLIES[s.reply]);
+            g.button(p,35,271,174,"К итогам",GOLD,()->g.open(FINALE));
+            return;
+        }
+        p.text("Сверить",35,216,MUTED);
+        g.row(p,96,209,127,22,"01   Письмо Евы",false,()->g.read(0));
+        g.row(p,231,209,139,22,"10   Семейное фото",false,()->g.read(9));
+        p.fit("Файл остаётся у Рида",390,216,210,MINT,false);
+        for(int i=0;i<2;i++) {
+            int pick=i;
+            g.button(p,35,242+i*32,565,options[i],GOLD,()->{
+                if(s.question<0) s.question=pick;
+                else if(s.followUp<0) s.followUp=pick;
+                else {s.reply=pick;g.next();return;}
+                g.buttons.clear();
+                g.sound.mail();
+                g.save();
+            });
+        }
+    }
+
     private void finale(Pixel p) {
-        boolean asked=g.story.reply==0;
-        p.text("НЕИЗВЕСТНЫЙ ОТПРАВИТЕЛЬ",36,72,GOLD,2);
-        p.text("РИД    "+REPLIES[g.story.reply],36,107,MINT);
-        p.text(asked?"ЕВА    Какая разница? У нас дома. Пришли файл.":"ЕВА    Тогда откуда я знаю, что файл на МАЯКЕ?",36,127,PINK);
-        String line=asked?"На фото был вокзал. Ответ не совпал.":"Я ни разу не называл сервер.";
-        p.wrap(line+" Я набрал номер из старого справочника. Ева ответила сонным голосом: «Мистер Рид? Я вам сегодня писала только один раз».\nМарк ушёл в укрытие. В майской описи кто-то подменил номер пломбы и оформил выдачу за моей подписью. Её скопировали с январского протокола вместе с кляксой от моей ручки.\nЯ убрал копию в сейф. Утром мы с Евой идём в хранилище за оригиналом. На этот раз без почты.",36,151,92,12,WHITE);
+        Story s=g.story;
+        p.text("НЕИЗВЕСТНЫЙ ОТПРАВИТЕЛЬ",36,70,GOLD,2);
+        String clue="Я решил проверить, кто был по ту сторону экрана.";
+        if(s.question==0) clue=s.followUp==0?"Съёмки были в пятницу. А в детстве вокзал пах апельсинами.":"На обороте снимка написано, что дети ждали отца.";
+        if(s.question==1) clue=s.followUp==0?"Кто-то знает время приёма F6 и утверждает, что держит вторую страницу.":"Я не называл ни сервер, ни время доставки. Откуда они это знают?";
+        p.fit(clue,36,104,565,MINT,false);
+        p.fit(s.question<0?"Файл остался у меня.":s.reply==0?"Стоило мне упомянуть звонок, как переписка оборвалась.":"Я выиграл время. В ответ пришло одно слово. «Жду».",36,124,565,WHITE,false);
+        p.wrap("Я набрал номер из справочника. Ева сняла трубку.\n«Под часами, мистер Рид. Папа нёс нам сетку апельсинов. А почему вы спрашиваете? Я писала вам только один раз».\nМарк ушёл в укрытие. В майской описи моя подпись совпадает с январской до последней кляксы. Похоже, её скопировали. Кто это сделал, мы пока не знаем.\nЯ убрал копию в сейф. Утром мы с Евой идём в хранилище за оригиналом.",36,148,92,14,WHITE);
         g.button(p,36,283,161,"ВЕРНУТЬСЯ В ДЕЛО",BLUE,g::back);
         g.button(p,212,283,156,"ЗАКОНЧИТЬ АКТ",GOLD,()->{g.open(NONE);g.back();});
         p.fit("КОНЕЦ ПЕРВОГО АКТА",449,292,156,GOLD,false);

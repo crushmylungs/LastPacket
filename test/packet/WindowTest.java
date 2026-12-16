@@ -45,7 +45,7 @@ public class WindowTest {
         click(202,22);
         if(game.app!=Game.App.MAIL) throw new AssertionError("Горизонтальные поля");
         click(240,584);
-        if(game.story.step!=Story.Step.NOTE) throw new AssertionError("Принятие заказа");
+        if(game.story.step!=Story.Step.CHAT) throw new AssertionError("Принятие заказа");
         key(VK_ESCAPE,true);
         key(VK_ESCAPE,true);
         if(game.scene!=Game.Scene.DESKTOP || game.app!=Game.App.NONE)

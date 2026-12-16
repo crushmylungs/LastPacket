@@ -6,224 +6,123 @@ import java.util.List;
 import static packet.Pixel.*;
 import static packet.Story.Step.*;
 
-/** У каждого задания фиксированный ответ. Меняется только порядок строк. */
+/** Верные реплики идут по порядку, на экране их перемешиваем. */
 class Missions {
-    // Соседние блоки стыкуются по меткам слева и справа.
-    static final String[][] BLOCKS={
-        {"СТАРТ   Джо, в отделе              B2","B2      о подмене пока             R5",
-         "R5      ни слова. Сегодня          E3","E3      к 20:40 подойду            C8",
-         "C8      к часам.                   КОНЕЦ","R5      в среду встречу            L9",
-         "A3      у входа.                   КОНЕЦ","B7      не сообщай                 E3"},
-        {"СТАРТ   Выезд М. Лейна             J4","J4      16 мая. Объект:            F1",
-         "F1      старый вокзал,             H6","H6      главный зал, часы          K2",
-         "K2      над кассами.               D9","D9      Доступ до 22:00.           КОНЕЦ",
-         "J4      17 мая. Выход              Z3","H6      зал ожидания               N1",
-         "T7      Доступ до 20:00.           КОНЕЦ"}
+    private static final String[] NEXT={
+        "Кто предлагает встретиться у часов?",
+        "Кто просит перенести встречу?",
+        "Полчаса спустя будет 21:10. Кто отвечает?",
+        "Время есть. Осталось уточнить место.",
+        "Как Джо отвечает на вопрос о месте?"
     };
-    record Letter(String header,String text) {}
-    static final Letter[] LETTERS={
-        new Letter("16.05  Джо / Кино","У часов сегодня снимают кино. Встречу переношу на 21:10 к шкафчикам на старом вокзале. Я возьму бумажный экземпляр. Приглашение придёт отдельно. Наша комната R-17. Отправь туда оригинал, ровно 48 МБ."),
-        new Letter("16.05  Доставка M4","ПРИЧАЛ. Комната R-17, разовый пропуск M4. Вход 16 мая с 21:15 до 21:45 по Нью-Йорку. Загрузки доступны до конца сеанса."),
-        new Letter("15.05  Джо / Смена","Марк, на завтра заявка одобрена. В 20:40 встретимся у часов. Я принесу опись из хранилища. На ней стоит подпись Рида. Помнишь того детектива, что уволился в феврале?"),
-        new Letter("16.05  Киноклуб","Встречу киноклуба переносим на 21:10. Вход в зал через южные двери. Билеты продают в старом здании вокзала, касса под часами."),
-        new Letter("16.05  Доставка M7","ПРИЧАЛ. Комната R-71. Пропуск M7. Вход 16 мая с 21:15 до 21:45. Для превью используйте файл объёмом не более 8 МБ."),
-        new Letter("16.05  Джо / Обед","В 14:00 ждём тебя у шкафчиков отдела. Принеси старую опись. И да, я нашла номер Рида в справочнике частных детективов."),
-        new Letter("15.05  Доставка M4","ПРИЧАЛ. Комната R-17. Вчерашний сеанс закрыт, 15 мая в 21:45 истёк срок приглашения. Для повторного входа потребуется новый пропуск."),
-        new Letter("16.05  Ева / Дом","Я дома с семи. Нашла тот снимок с вокзала. Приезжай посмотреть. Купила апельсины, прямо как тогда.")
+    private static final String[] AUTHORS={"Джо","Марк"};
+    private static final String[] INVITES={
+        "16 мая   /   ПРИЧАЛ    •    R-17    /    M4",
+        "15 мая   /   ПРИЧАЛ    •    R-17    /    M4",
+        "16 мая   /   ПРИЧАЛ    •    R-71    /    M4",
+        "16 мая   /   ПРИЧАЛ    •    R-17    /    M7"
     };
-
-    record Table(String task,String help,String header,String[] rows) {}
-    static final Table[] LOG={
-        new Table("Найдите вход по приглашению из переписки.",
-            "16 мая, R-17, M4, 21:15-21:45 местного времени. UTC на 4 часа впереди.",
-            "ДАТА      UTC       КОМНАТА      ПРОПУСК      СЕАНС",new String[]{
-            "17.05     01:24     R-17         M4           K8",
-            "16.05     21:24     R-17         M4           S2",
-            "17.05     01:14     R-17         M4           K3",
-            "17.05     01:25     R-71         M4           P6",
-            "17.05     01:38     R-17         M7           A9",
-            "17.05     01:46     R-17         M4           B4",
-            "16.05     01:26     R-17         M4           H1"}),
-        new Table("Найдите завершённую отправку оригинала.",
-            "Сеанс K8. Объём просила Джо. Стрелка > означает отправку, < означает приём.",
-            "UTC       СЕАНС     ОБЪЁМ      ХОД      РЕЗУЛЬТАТ      МЕТКА",new String[]{
-            "01:31     K8        48 МБ       >       ГОТОВО         F6",
-            "01:25     K8         8 МБ       >       ГОТОВО         F1",
-            "01:28     K8        48 МБ       >       ОБРЫВ          F4",
-            "01:29     K8        48 МБ       <       ГОТОВО         C5",
-            "01:31     K3        48 МБ       >       ГОТОВО         A3",
-            "01:30     K8        48 МБ       >       ОТМЕНА         F5",
-            "01:34     K8        84 МБ       >       ГОТОВО         F7"}),
-        new Table("Куда дошла отправка F6? Проследите маршрут от K8.",
-            "Начните с K8. Переходите по узлам с меткой F6. Выберите строку приёма в хранилище.",
-            "UTC       ОТКУДА     КУДА        МЕТКА     ТИП",new String[]{
-            "01:33     БУЙ        МАЯК        F6        ХРАНЕНИЕ",
-            "01:31     K8         ПИРС        F6        ПЕРЕСЫЛКА",
-            "01:32     ПИРС       БУЙ         F6        ПЕРЕСЫЛКА",
-            "01:32     ПИРС       ПОРТ        F5        ХРАНЕНИЕ",
-            "01:33     БУЙ        БЕРЕГ       F1        ХРАНЕНИЕ",
-            "01:33     ДОК        РИФ         F6        ХРАНЕНИЕ",
-            "01:31     K3         ДОК         F6        ПЕРЕСЫЛКА"})
-    };
-    static final Letter[][] FILES={
-        {new Letter("F6 / МАЯК","Резервная копия. Номер арендованного Марком шкафчика на день встречи, затем время на часах с детского снимка. Шесть цифр с нулями."),
-         new Letter("F5 / ПОРТ","Рабочая копия. Код из номера комнаты и четырёх цифр начала смены. Обновляется каждый понедельник."),
-         new Letter("F6 / РИФ","Сеанс K3. Доступ по времени отправки и номеру ряда. Клиент отдела кадров."),
-         new Letter("F1 / МАЯК","Пробная выгрузка. Введите последние шесть цифр номера телефона владельца.")},
-        {new Letter("Договор 514","Старый вокзал. Марк Лейн. Шкафчик 07, ряд Б. Оплачено с 14 по 20 мая."),
-         new Letter("Договор 518","Старый вокзал. Джо Ортис. Шкафчик 14, ряд А. Договор с 15 по 18 мая."),
-         new Letter("Договор 221","Старый вокзал. Марк Лейн. Шкафчик 19, ряд Б. Срок с 7 по 13 мая. Закрыт."),
-         new Letter("Договор 612","Старый вокзал. М. Лейн. С 21 мая арендован шкафчик 23 вместо прежнего.")},
-        {new Letter("Снимок 27","Двое детей под часами вокзала. Подпись: «Марк и Ева, дождь. Шесть тридцать пять утра». Отсканировано в 15:20."),
-         new Letter("Снимок 08","Вокзальные часы в 20:40. Под ними рабочие разбирают декорации. Вчерашнее фото из газеты."),
-         new Letter("Снимок 32","Взрослые Марк и Ева на вокзале. В отражении стекла видны часы, 17:45. Подпись: «Вернулись»."),
-         new Letter("Снимок 11","На причале маленький Марк с отцом. Цифры на борту катера: 0632. Время на обороте: 12:05.")}
-    };
-
+    private final Station station=new Station();
+    private final Route route=new Route();
     final List<Integer> order=new ArrayList<>(),selected=new ArrayList<>();
-    int preview=-1;
-    String error="",code="";
     private Story.Step prepared;
-    private int folder=-1;
-
-    private void prepare(Story.Step step,int page,int size) {
-        if(step==prepared && page==folder) return;
-        prepared=step;
-        folder=page;
-        preview=-1;
-        error="";
-        code="";
-        selected.clear();
-        order.clear();
-        for(int i=0;i<size;i++) order.add(i);
-        Collections.shuffle(order);
-    }
+    String error="",code="";
+    private boolean reasoning;
+    private final int[] sender=new int[Story.LINES.length];
 
     void draw(Game g,Pixel p) {
-        switch(g.story.step) {
-            case NOTE,STUB -> blocks(g,p);
-            case INBOX,RECEIPT,SEARCH -> letters(g,p);
-            case SESSION,SEND,SERVER -> log(g,p);
+        if(prepared!=g.story.step) {
+            prepared=g.story.step;
+            selected.clear();
+            error="";
+            order.clear();
+            int size=switch(prepared) {
+                case CHAT -> Story.LINES.length;
+                case INVITE -> INVITES.length;
+                case SIGNATURE -> 4;
+                default -> 0;
+            };
+            for(int i=0;i<size;i++) order.add(i);
+            Collections.shuffle(order);
+        }
+        switch(prepared) {
+            case CHAT -> chat(g,p);
+            case PHOTO -> station.inspect(g,p);
+            case INVITE -> invite(g,p);
+            case ROUTE -> route.draw(g,p);
+            case ALBUM -> station.album(g,p);
             case PASSWORD -> password(g,p);
-            case TIMELINE -> timeline(g,p);
             case COMPARE -> compare(g,p);
             case SIGNATURE -> signature(g,p);
             default -> throw new IllegalStateException("Нет задания");
         }
     }
 
-    void difficultyChanged() {
-        if(prepared==NOTE || prepared==STUB) {
-            prepared=null;
-            selected.clear();
-        }
-    }
-
-    private void blocks(Game g,Pixel p) {
-        boolean draft=g.story.step==NOTE;
-        String[] parts=BLOCKS[draft?0:1];
-        int need=draft?5:6;
-        prepare(g.story.step,0,g.story.easy?need+1:parts.length);
-        int right=g.right(),w=g.split()?213:285,x=g.split()?255:343;
-        p.fit("Соберите "+need+" блоков. Правая метка ведёт к следующей левой.",31,68,right-31,WHITE,false);
-        p.fit("Начните со СТАРТА. Клик по выбранному отменяет его и следующие.",31,83,right-31,MUTED,false);
-        int y=101;
-        for(int id:order) {
-            int position=selected.indexOf(id);
-            g.row(p,31,y,w,18,"",position>=0,()->{
-                error="";
-                if(position>=0) selected.subList(position,selected.size()).clear();
-                else if(selected.size()<need) selected.add(id);
-            });
-            int c=position>=0?INK:WHITE;
-            // Метки отделены от текста двумя и более пробелами.
-            String[] fields=parts[id].split("  +");
-            if(position>=0) p.text(""+(position+1),35,y+5,INK);
-            p.fit(fields[0],46,y+5,36,c,false);
-            p.fit(fields[1],86,y+5,w-101,c,false);
-            p.fit(fields[2],31+w-41,y+5,39,c,false);
-            y+=20;
-        }
-        p.text("Сборка   "+selected.size()+" / "+need,x,106,GOLD);
-        if(selected.isEmpty()) {
-            p.wrap(g.story.easy?"Сначала найдите СТАРТ. Справа будет код начала следующего блока. Один блок лишний.":"Три блока лишние. Найдите цепочку до КОНЦА.",x,133,(right-x)/6,15,WHITE);
-        }
-        for(int i=0;i<selected.size();i++)
-            p.fit(parts[selected.get(i)].substring(8).strip(),x,126+i*16,right-x,WHITE,false);
-        int by=g.split()?226:248;
-        g.button(p,x,by,g.split()?150:111,"Проверить",GOLD,()->{
-            if(selected.size()!=need) {error="Нужно выбрать "+need+" блоков.";return;}
-            for(int i=0;i<need;i++) if(selected.get(i)!=i) {
-                error="Разрыв у блока "+(i+1)+". Сверьте обе метки.";
-                return;
-            }
-            g.next();
-        });
-        g.button(p,g.split()?x:466,g.split()?256:248,g.split()?150:130,"Перемешать",BLUE,()->{
-            selected.clear();Collections.shuffle(order);error="";
-        });
-        p.text(error,31,293,PINK);
-    }
-
-    private void letters(Game g,Pixel p) {
-        boolean search=g.story.step==SEARCH;
-        int page=search?g.story.found:0;
-        Letter[] items=search?FILES[page]:LETTERS;
-        prepare(g.story.step,page,items.length);
-        String task=switch(g.story.step) {
-            case INBOX -> "Какое письмо коллеги меняет место встречи из черновика?";
-            case RECEIPT -> "Найдите действующее приглашение для встречи из правки Джо.";
-            default -> new String[]{"Выберите памятку по метке файла и серверу из журнала.",
-                "Найдите нужную аренду по памятке и дате встречи.","Найдите снимок из памятки. Сравните место и возраст."}[page];
-        };
-        p.fit(task,31,69,g.right()-31,GOLD,false);
-        p.fit("Выберите документ слева. Сверьте его с уликами в досье.",31,85,g.right()-31,MUTED,false);
-        int x=g.split()?169:229;
-        int y=104;
-        for(int id:order) {
-            g.row(p,31,y,x-45,22,items[id].header,preview==id,()->{preview=id;error="";});
+    private void chat(Game g,Pixel p) {
+        int n=selected.size(),right=g.right();
+        p.fit("16 мая   /   Нажимайте имя автора в порядке разговора. Два фрагмента лишние.",31,65,right-31,WHITE,false);
+        p.fit("Сверху ваш диалог. Имя меняет автора, ↑ сдвигает реплику вверх, × убирает.",31,81,right-31,MUTED,false);
+        int y=99;
+        for(int i=0;i<n;i++) {
+            int id=selected.get(i),pos=i,who=sender[id];
+            p.rect(31,y,right-140,22,who==0?0x204b4c:0x26456d);
+            p.fit((i+1)+"   "+Story.LINES[id],36,y+7,right-149,WHITE,false);
+            g.row(p,right-104,y,49,22,AUTHORS[who],true,()->{sender[id]=1-who;error="";});
+            if(i>0) g.row(p,right-51,y,23,22,"↑",false,()->{Collections.swap(selected,pos,pos-1);error="";});
+            g.row(p,right-24,y,24,22,"×",false,()->{selected.remove(pos);error="";});
             y+=25;
         }
-        if(preview<0) p.text("Выберите документ",x,118,WHITE);
-        else {
-            p.text(items[preview].header,x,118,BLUE);
-            p.wrap(items[preview].text,x,141,(g.right()-x)/6,14,WHITE);
-            g.button(p,x,249,176,search?"ДОБАВИТЬ К УЛИКАМ":"ОТМЕТИТЬ ПИСЬМО",GOLD,()->{
-                int answer=g.story.step==RECEIPT?1:0;
-                if(preview!=answer) {
-                    error=search?"Сверьте владельца, дату и описание.":"Проверьте дату, автора и детали письма.";
-                    return;
-                }
-                if(search) {
-                    g.story.found++;
-                    if(page<2) {g.save();g.sound.success();g.read(7+page);return;}
-                }
-                g.next();
-            });
+        for(int id:order) if(!selected.contains(id)) {
+            p.rect(31,y,right-140,22,SOFT);
+            p.fit(Story.LINES[id],36,y+7,right-149,WHITE,false);
+            for(int i=0;i<2;i++) {
+                int who=i;
+                g.row(p,right-104+i*54,y,50,22,AUTHORS[i],false,()->{
+                    if(selected.size()==5) {error="Уберите лишнюю реплику кнопкой ×.";return;}
+                    sender[id]=who;
+                    selected.add(id);
+                    error="";
+                });
+            }
+            y+=25;
         }
-        p.fit(error,x,288,g.right()-x,PINK,false);
+        g.button(p,31,282,123,"Проверить   "+n+" / 5",GOLD,()->checkChat(g));
+        String tip=g.story.easy && n==0?NEXT[0]:"Составьте диалог из пяти реплик.";
+        p.fit(error.isEmpty()?tip:error,163,290,right-163,error.isEmpty()?MINT:PINK,false);
     }
 
-    private void log(Game g,Pixel p) {
-        int page=g.story.step.ordinal()-SESSION.ordinal();
-        Table t=LOG[page];
-        prepare(g.story.step,page,t.rows.length);
-        p.text(t.task,31,67,GOLD);
-        p.fit(t.help,31,84,g.right()-31,WHITE,false);
-        p.mono(t.header,40,102,MUTED);
-        int y=117;
-        for(int id:order) {
-            g.row(p,31,y,g.right()-31,18,"",preview==id,()->{preview=id;error="";});
-            p.mono(t.rows[id],40,y+5,preview==id?INK:WHITE);
-            y+=20;
+    private void checkChat(Game g) {
+        for(int i=0;i<5;i++) {
+            if(i>=selected.size() || selected.get(i)!=i) {
+                error=g.story.easy?NEXT[i]:"Проверьте порядок. Реплика "+(i+1)+".";
+                return;
+            }
+            // Джо начинает разговор, дальше собеседники отвечают по очереди.
+            if(sender[i]!=i%2) {
+                error="Проверьте автора реплики "+(i+1)+".";
+                return;
+            }
         }
-        p.text(error,31,267,PINK);
-        g.button(p,31,283,150,"ВЫБРАТЬ СТРОКУ",GOLD,()->{
-            if(preview==0) g.next();
-            else error=new String[]{"Проверьте дату после полуночи UTC, комнату и пропуск.",
-                "Сравните сеанс, размер, направление и результат.",
-                "Идите от K8 по F6. У другого сеанса своя цепочка."}[page];
-        });
+        g.next();
+    }
+
+    private void invite(Game g,Pixel p) {
+        int w=g.right()-31;
+        p.fit("ВХОДЯЩИЕ МАРКА   /   Четыре пропуска на 21:15 – 21:45",31,73,w,GOLD,false);
+        p.fit("Какой пропуск прислали для встречи? Сверьте дату, комнату и код.",31,95,w,WHITE,false);
+        for(int i=0;i<order.size();i++) {
+            int id=order.get(i);
+            g.row(p,31,119+32*i,w,28,INVITES[id],false,()->{
+                if(id==0) g.next();
+                else error=switch(id) {
+                    case 1 -> "Этот пропуск истёк накануне встречи.";
+                    case 2 -> "Номер комнаты отличается от указанного Джо.";
+                    default -> "Комната верная. Сверьте код пропуска.";
+                };
+            });
+        }
+        p.fit(error,31,255,w,PINK,false);
+        g.button(p,31,280,185,"04   /   Вложение Джо",BLUE,()->g.read(3));
     }
 
     void digit(int n) {if(code.length()<6) code+=n;error="";}
@@ -238,13 +137,13 @@ class Missions {
     }
 
     private void password(Game g,Pixel p) {
-        prepare(PASSWORD,0,0);
         int x=g.split()?222:364;
         p.text("МАЯК   /   F6",33,85,GOLD,2);
         p.text("Откройте улики для просмотра",33,119,MUTED);
-        for(int i=7;i<=9;i++) {
-            int id=i;
-            g.button(p,33,139+(i-7)*34,167,Story.CLUES[id].title(),BLUE,()->g.read(id));
+        int[] clues={7,2,9};
+        for(int i=0;i<clues.length;i++) {
+            int id=clues[i];
+            g.button(p,33,139+i*34,167,Story.CLUES[id].title(),BLUE,()->g.read(id));
         }
         p.text(g.story.easy?"Шкафчик + часы + минуты":"Клавиши 0-9 или кнопки.",33,254,WHITE);
         p.fit(g.story.easy?"По две цифры. Сохраняйте нули.":"Backspace стирает. Enter проверяет.",33,271,x-40,MUTED,false);
@@ -257,88 +156,69 @@ class Missions {
         g.button(p,x+65,229,121,"СТЕРЕТЬ",MUTED,this::erase);
         g.button(p,x,271,186,"ОТКРЫТЬ АРХИВ",GOLD,()->unlock(g));
     }
-    // События упорядочены по местному времени. В интерфейсе строки перемешаны.
-    static final String[] EVENTS={
-        "Марк пишет черновик коллеге",
-        "Ева получает синий накопитель",
-        "Джо отправляет правку",
-        "Наступает новый час встречи",
-        "Вход K8  /  17 мая, 01:24 UTC",
-        "Передача оригинала  /  F6"
-    };
 
-    private void timeline(Game g,Pixel p) {
-        prepare(TIMELINE,0,EVENTS.length);
-        int x=g.split()?226:328,w=g.split()?185:276;
-        p.fit("Расставьте события от раннего к позднему. Время смотрите в досье.",31,69,g.right()-31,GOLD,false);
-        p.fit("Слева добавляйте события. Справа убирайте их повторным кликом.",31,86,g.right()-31,MUTED,false);
-        p.text("СОБЫТИЯ",39,111,BLUE);
-        p.text("16 МАЯ   /   НЬЮ-ЙОРК",x+8,111,BLUE);
-        for(int i=0;i<order.size();i++) {
-            int id=order.get(i), y=126+i*24;
-            g.row(p,31,y,w,21,EVENTS[id],selected.contains(id),()->{
-                if(!selected.contains(id)) selected.add(id);
-                error="";
-            });
-            if(i<selected.size()) {
-                int pos=i;
-                g.row(p,x,y,w,21,(i+1)+"  "+EVENTS[selected.get(i)],false,()->{
-                    selected.remove(pos);
+    private static final String[] FIELD={"Дело","Хранилище","Пломба","Предмет","Дата","Статус","Подпись","Лот"};
+    private static final String[] ORIGINAL={"17-205 / лист 2","Бруклин 04","NY-3851","Книга выдачи",
+            "28 января","На хранении","Д. Миллер","018-17"};
+    private static final String[] COPY={"17-205 / лист 2","Бруклин 04","NY-3581","Книга выдачи",
+            "03 мая","Выдано","Н. Рид","018-17"};
+
+    private void compare(Game g,Pixel p) {
+        if(reasoning) {conclusion(g,p);return;}
+        int gap=12,w=(g.right()-31-gap)/2;
+        p.fit("Найдите четыре отличия. Нажмите на поле любого листа, ещё раз — снять отметку.",31,67,g.right()-31,WHITE,false);
+        for(int side=0;side<2;side++) {
+            int x=31+side*(w+gap);
+            p.rect(x+2,91,w,180,INK);
+            p.rect(x,89,w,180,0xeee0bf);
+            p.rect(x,89,w,23,side==0?0xc1dbce:0xe9b58e);
+            p.fit(side==0?"NYPD    /    КОПИЯ ДЖО":"NYPD    /    ХРАНИЛИЩЕ",x+8,97,w-16,INK,false);
+            for(int i=0;i<FIELD.length;i++) {
+                int id=i,y=113+19*i;
+                if(selected.contains(id)) p.rect(x+3,y,w-6,18,GOLD);
+                else if(g.over(x,y,w,19)) p.rect(x+3,y,w-6,18,WHITE);
+                p.fit(FIELD[i],x+9,y+5,72,0x755243,false);
+                p.fit(side==0?ORIGINAL[i]:COPY[i],x+87,y+5,w-93,INK,false);
+                p.rect(x+6,y+18,w-12,1,0xd3c09d);
+                g.clickArea(x,y,w,19,()->{
                     error="";
+                    if(selected.contains(id)) selected.remove(Integer.valueOf(id));
+                    else selected.add(id);
                 });
             }
         }
-        g.button(p,31,282,123,"ПРОВЕРИТЬ",GOLD,()->{
-            if(selected.size()<EVENTS.length) {error="Добавьте все события.";return;}
-            for(int i=0;i<selected.size();i++) if(selected.get(i)!=i) {
-                error="Проверьте позицию "+(i+1)+". В Нью-Йорке время на 4 ч меньше UTC.";
-                return;
-            }
-            g.next();
-        });
-        p.wrap(error,170,282,(g.right()-170)/6,13,PINK);
-    }
-
-    private static final String[] ORIGINAL={"Дело      17-205 / лист 2","Хранилище   Бруклин 04",
-        "Пломба    NY-3851","Предмет   Книга выдачи","Дата      03.05",
-        "Статус    На хранении","Подпись   Д. Миллер","Лот       018-17"};
-    private static final String[] COPY={"Дело      17-205 / лист 2","Хранилище   Бруклин 04",
-        "Пломба    NY-3581","Предмет   Книга выдачи","Дата      03.05",
-        "Статус    Выдано","Подпись   Н. Рид","Лот       018-17"};
-
-    private void compare(Game g,Pixel p) {
-        prepare(COMPARE,0,0);
-        int x=g.split()?226:326,w=g.split()?185:278;
-        p.fit("Отметьте три изменённые строки справа. Повторный клик снимает выбор.",30,68,g.right()-30,WHITE,false);
-        p.fit("СКАН ДЖО   /   ПЕРВАЯ ВЕРСИЯ",39,93,w-16,GOLD,false);
-        p.fit("ХРАНИЛИЩЕ   /   НОВАЯ ВЕРСИЯ",x+8,93,w-16,GOLD,false);
-        for(int i=0;i<ORIGINAL.length;i++) {
-            int y=109+i*20,id=i;
-            p.rect(30,y,w,18,0xd4c4a4);
-            p.fit(ORIGINAL[i],38,y+5,w-16,INK,false);
-            g.row(p,x,y,w,18,COPY[i],selected.contains(i),()->{
-                error="";
-                if(selected.contains(id)) selected.remove(Integer.valueOf(id));
-                else if(selected.size()<3) selected.add(id);
-                else error="Уберите лишнюю строку повторным нажатием.";
-            });
-        }
-        g.button(p,30,282,147,"СВЕРИТЬ   "+selected.size()+" / 3",GOLD,()->{
-            for(int i=0;i<COPY.length;i++) {
-                if(selected.contains(i)==COPY[i].equals(ORIGINAL[i])) {
-                    error="Сверьте цифры пломбы, статус и фамилию.";
+        g.button(p,31,282,133,"Сверить   "+selected.size()+" / 4",GOLD,()->{
+            for(int i=0;i<FIELD.length;i++) {
+                boolean different=!ORIGINAL[i].equals(COPY[i]);
+                if(selected.contains(i)!=different) {
+                    error=g.story.easy?"Сверьте поле «"+FIELD[i]+"».":"Проверьте отметки ещё раз.";
                     return;
                 }
             }
-            g.next();
+            reasoning=true;
+            error="";
         });
-        p.fit(error,193,290,g.right()-193,PINK,false);
+        p.fit(error,175,290,g.right()-175,PINK,false);
+    }
+
+    private void conclusion(Game g,Pixel p) {
+        int w=g.right()-31;
+        p.fit("ЧЕТЫРЕ ИЗМЕНЕНИЯ    /    ЛИСТ 2",31,73,w,GOLD,false);
+        p.fit("Пломба NY-3581    •    Выдано    •    03 мая    •    Н. Рид",31,99,w,WHITE,false);
+        p.fit("В записи 11 Марк назвал месяц моего ухода. Что подозрительно?",31,126,w,MINT,false);
+        g.button(p,31,151,w,"В номере пломбы поменяли местами две цифры.",BLUE,
+            ()->error="Возможна описка. Сверьте дату с моей службой.");
+        g.button(p,31,184,w,"В мае я уже не мог подписать выдачу от имени NYPD.",BLUE,g::next);
+        g.button(p,31,217,w,"На втором листе книга уже выдана.",BLUE,
+            ()->error="Статус мог измениться законно. Кто оформил выдачу?");
+        p.fit(error,31,258,w,PINK,false);
+        g.button(p,209,282,174,"11   /   Запись Марка",BLUE,()->g.read(10));
+        g.button(p,31,282,162,"К обеим описям",MUTED,()->{reasoning=false;error="";});
     }
 
     private void signature(Game g,Pixel p) {
-        prepare(SIGNATURE,0,4);
-        p.text("Рид ушёл в феврале. С какого бланка могли взять его подпись?",31,68,GOLD);
-        p.fit("Сравните кляксу, росчерк и наклон последнего штриха. Найдите копию.",31,83,g.right()-31,MUTED,false);
+        p.fit("Какой бланк мог стать образцом подписи Рида?",31,68,g.right()-31,GOLD,false);
+        p.fit("Сравните кляксу, росчерк и наклон последнего штриха. Найдите совпадение.",31,83,g.right()-31,MUTED,false);
         int middle=g.split()?221:320;
         int w=g.split()?88:130;
         p.center("ОПИСЬ  /  03 МАЯ",middle,106,WHITE,1);
