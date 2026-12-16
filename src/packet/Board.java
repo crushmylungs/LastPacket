@@ -54,6 +54,17 @@ class Board {
         "Как связаны метка отправления и слова Марка о службе?",
         "Прочитайте просьбы заказчицы в начале и конце дела."
     };
+    private static final String[] WHY={
+        "Ева пересказала слова Марка. Встречу предложила его коллега.",
+        "Надпись объясняет перекрытие. По силуэтам нельзя узнать Марка.",
+        "Вложение подтверждает план, но не явку на встречу.",
+        "Пропуск указывает на комнату. Он не подтверждает личность или скачивание.",
+        "В схеме время местное. Сравните 21:24 с интервалом 21:15–21:45.",
+        "Журнал фиксирует отправку файла. О встрече в нём нет записи.",
+        "Дата противоречит сроку службы. Кто поставил подпись, пока неизвестно.",
+        "Рид не упоминал архив. Это повод проверить, кто прислал письмо."
+    };
+    private int mistakes;
     int hint;
     int first=-1,second=-1,pair=-1;
     private String note="";
@@ -79,6 +90,7 @@ class Board {
             if((l.a==first && l.b==second || l.b==first && l.a==second)
                 && (story.step==l.step || story.linked[i])) {
                 pair=i;
+                mistakes=0;
                 choices.clear();
                 choices.addAll(List.of(l.correct,l.wrong,l.other));
                 Collections.shuffle(choices);
@@ -86,12 +98,19 @@ class Board {
             }
         }
         clear();
-        note="Прямой связи для этого вывода нет. Выберите другую пару.";
+        Link next=pending(story);
+        note=next==null?"Сейчас нет новых связей.":hintFor(next);
     }
 
     private void answer(Game g,String chosen) {
         if(!chosen.equals(LINKS[pair].correct)) {
-            note="Документы этого не подтверждают. Сверьте факты ещё раз.";
+            note=WHY[pair];
+            mistakes++;
+            if(mistakes==3) {
+                Missions.shuffleAgain(choices);
+                mistakes=0;
+                note+="  •  Перемешано";
+            }
             return;
         }
         g.story.linked[pair]=true;
@@ -119,7 +138,9 @@ class Board {
         else p.rect(left+width/2-1,top+36,3,12,color);
     }
 
-    private Link pending(Story s) {
+    static String hintFor(Link link) {return HINTS[List.of(LINKS).indexOf(link)];}
+
+    Link pending(Story s) {
         for(int i=0;i<LINKS.length;i++)
             if(s.step==LINKS[i].step && !s.linked[i]) return LINKS[i];
         return null;
@@ -168,7 +189,7 @@ class Board {
                 g.button(p,31,282,120,label,BLUE,()->{
                     hint=(hint+1)%3;
                     note=switch(hint) {
-                        case 1 -> HINTS[List.of(LINKS).indexOf(next)];
+                        case 1 -> hintFor(next);
                         case 2 -> CLUES[next.a].title()+" + "+CLUES[next.b].title();
                         default -> "";
                     };
@@ -191,7 +212,7 @@ class Board {
                 y+=34;
             }
         }
-        p.fit(note,33,251,w,PINK,false);
+        p.wrap(note,33,246,w/6,14,PINK);
         g.button(p,33,281,136,"К карточкам",GOLD,this::clear);
     }
 }

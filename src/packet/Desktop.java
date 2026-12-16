@@ -48,8 +48,11 @@ class Desktop {
         p.rect(0,331,W,29,INK);
         p.rect(0,331,W,1,EDGE);
         p.text("ЦЕЛЬ >",12,342,GOLD);
-        p.fit(s.step.goal,63,342,334,g.over(0,331,400,29)?GOLD:WHITE,false);
-        g.clickArea(0,331,400,29,g::objective);
+        boolean help=s.step!=END && g.app!=PAINT;
+        int goalWidth=help?300:400;
+        p.fit(s.step.goal,63,342,goalWidth-67,g.over(0,331,goalWidth,29)?GOLD:WHITE,false);
+        g.clickArea(0,331,goalWidth,29,g::objective);
+        if(help) g.row(p,303,335,95,20,"Помощь  /  H",true,()->g.showHelp(0));
         if(g.demo.active()) g.row(p,403,335,128,20,"Показ  /  Завершить",true,()->g.demo.leave(g));
         else g.row(p,412,335,116,20,s.easy?"Новичок":"Детектив",false,()->g.open(BOOK));
         p.fit(g.app==NONE?"ESC  ВСТАТЬ":"ESC  НАЗАД",540,342,94,MUTED,true);
@@ -298,7 +301,7 @@ class Desktop {
         p.fit(s.question<0?"Файл остался у меня.":s.reply==0?"Стоило мне упомянуть звонок, как переписка оборвалась.":"Я выиграл время. В ответ пришло одно слово. «Жду».",36,124,565,WHITE,false);
         p.wrap("Я набрал номер из справочника. Ева сняла трубку.\n«Под часами, мистер Рид. Папа нёс нам сетку апельсинов. А почему вы спрашиваете? Я писала вам только один раз».\nМарк ушёл в укрытие. В майской описи моя подпись совпадает с январской до последней кляксы. Похоже, её скопировали. Кто это сделал, мы пока не знаем.\nЯ убрал копию в сейф. Утром мы с Евой идём в хранилище за оригиналом.",36,148,92,14,WHITE);
         g.button(p,36,283,161,"ВЕРНУТЬСЯ В ДЕЛО",BLUE,g::back);
-        g.button(p,212,283,156,"ЗАКОНЧИТЬ АКТ",GOLD,()->{g.open(NONE);g.back();});
+        g.button(p,212,283,156,"ЗАКОНЧИТЬ АКТ",GOLD,g::finish);
         p.fit("КОНЕЦ ПЕРВОГО АКТА",449,292,156,GOLD,false);
     }
 }

@@ -70,6 +70,9 @@ public class GameTest {
 
     private void step(Story.Step expected) {
         check(g.story.step==expected,"Ожидался этап "+expected);
+        boolean intro=g.story.easy && expected!=END && expected!=ALERT;
+        check((g.help==0)==intro,"Обучение по сложности");
+        if(intro) click(479,292);
         if(g.app==READ) click(86,291);
         g.render(screen);
         for(int i=g.story.count();i<12;i++) check(!g.story.has(i),"Ранняя улика");
@@ -117,8 +120,14 @@ public class GameTest {
         line(6,0);
         line(1,1);
         line(0,1);
-        click(65,292);
-        check(!g.missions.error.isEmpty(),"Ошибка диалога");
+        var order=new java.util.ArrayList<>(g.missions.order);
+        for(int i=1;i<=3;i++) {
+            click(65,292);
+            check(!g.missions.error.isEmpty(),"Ошибка диалога");
+            check(order.equals(g.missions.order)==(i<3),"Перемешивание реплик");
+            check(g.missions.selected.equals(java.util.List.of(6,1,0)),"Перемешан собранный диалог");
+        }
+        check(Guide.page(g).move().contains(Story.LINES[0]),"Подсказка по тексту");
         click(g.right()-15,110);
         click(g.right()-39,136);
         check(g.missions.selected.equals(java.util.List.of(0,1)),"Удаление и перестановка");
@@ -160,10 +169,14 @@ public class GameTest {
         card(l.a());
         click(g.right()-64,284);
         check(g.board.pair==i,"Не найдена пара "+i);
-        int correct=g.board.choices.indexOf(l.correct());
-        click(95,154+34*((correct+1)%3));
-        check(!g.story.linked[i] && g.board.pair==i,"Ложный вывод");
-        click(95,154+34*correct);
+        var choices=new java.util.ArrayList<>(g.board.choices);
+        for(int attempt=1;attempt<=3;attempt++) {
+            click(95,154+34*g.board.choices.indexOf(l.wrong()));
+            check(!g.story.linked[i] && g.board.pair==i,"Ложный вывод");
+            check(choices.equals(g.board.choices)==(attempt<3),"Перемешивание выводов");
+        }
+        check(Guide.page(g).move().contains(l.correct()),"Подсказка учитывает открытую пару");
+        click(95,154+34*g.board.choices.indexOf(l.correct()));
         check(g.story.linked[i],"Правильный вывод");
     }
 
@@ -231,8 +244,12 @@ public class GameTest {
         reopen();
         link(0);
         step(INVITE);
-        click(65,131+32*index(2));
-        check(!g.missions.error.isEmpty(),"Пропуск в другую комнату");
+        var invites=new java.util.ArrayList<>(g.missions.order);
+        for(int attempt=1;attempt<=3;attempt++) {
+            click(65,131+32*index(2));
+            check(!g.missions.error.isEmpty(),"Пропуск в другую комнату");
+            check(invites.equals(g.missions.order)==(attempt<3),"Перемешивание приглашений");
+        }
         click(65,131+32*index(0));
         step(SECOND);hints();link(2);link(3);
         step(ROUTE);route();
@@ -280,12 +297,21 @@ public class GameTest {
         click(90,290);
         click(90,194);
         step(SIGNATURE);
-        click(50+(g.split()?97:146)*index(1),259);
-        check(!g.missions.error.isEmpty(),"Неверная подпись");
+        var dates=new java.util.ArrayList<>(g.missions.order);
+        for(int attempt=1;attempt<=3;attempt++) {
+            click(50+(g.split()?97:146)*index(1),259);
+            check(!g.missions.error.isEmpty(),"Неверная подпись");
+            check(dates.equals(g.missions.order)==(attempt<3),"Перемешивание подписей");
+        }
         click(50+(g.split()?97:146)*index(0),259);
         step(LAST);hints();link(6);link(7);
         step(ANSWER);
         conversation(answer,answer,answer);
+        click(255,296);
+        check(g.scene==THANKS && g.story.step==END,"Финальный экран");
+        if(answer==0) click(103,252);
+        else g.key(VK_ENTER);
+        check(g.scene==TITLE && g.story.step==END,"Возврат в меню");
         restart();
         check(g.app==FINALE && g.story.count()==12,"Загрузка эпилога");
         click(202,11);click(516,70);
@@ -303,6 +329,10 @@ public class GameTest {
     private void tools() throws Exception {
         begin();
         click(47,64);click(90,290);
+        check(g.help==0,"Вводная карточка");
+        click(317,8);
+        check(g.app==CASE,"Клик прошёл сквозь помощь");
+        g.key(VK_ESCAPE);
         click(317,8);
         check(g.app==BOOK,"Блокнот");
         click(529,294);click(77,291);
@@ -322,6 +352,26 @@ public class GameTest {
             check(g.demo.active() && !g.demo.menu && g.story.step==stage,"Показ "+stage);
             g.render(screen);
             if(g.canSplit()) {g.key(VK_TAB);g.render(screen);}
+            if(stage!=END) {
+                click(355,345);
+                check(g.help==0,"Открыть помощь");
+                Guide.Page page=Guide.page(g);
+                check(screen.lines(page.thought(),456).size()<=2 && screen.lines(page.controls(),456).size()<=3,"Высота обучения");
+                for(String hint:new String[]{page.hint(),page.detail(),page.move()})
+                    check(!hint.isBlank() && screen.lines(hint,444).size()<=3,"Высота подсказки");
+                for(int level=1;level<=3;level++) {
+                    click(140+(level-1)*108,294);
+                    check(g.help==level,"Подсказка "+level);
+                    g.render(screen);
+                }
+                g.typed('5');g.key(VK_TAB);
+                check(g.missions.code.isEmpty() && g.split()==g.canSplit(),"Ввод под карточкой");
+                g.key(VK_H);
+                check(g.help<0,"Скрыть помощь");
+                g.key(VK_H);click(348,294);
+                check(g.help==3,"Я застрял");
+                g.key(VK_ENTER);
+            }
             click(317,8);
             check(g.app==BOOK,"Блокнот на этапе "+stage);
             g.render(screen);
@@ -333,7 +383,9 @@ public class GameTest {
             g.demo.show(g,ANSWER);
             conversation(first,second,end);
         }
-        click(421,343);
+        click(265,295);
+        check(g.scene==THANKS,"Завершение показа");
+        g.key(VK_ESCAPE);
         check(!g.demo.active() && g.story.step==CHAT && g.split(),"Выход из показа");
         check(g.missions.selected.equals(java.util.List.of(0)),"Выбранная реплика сохранена");
         check(Arrays.equals(before,Files.readAllBytes(save)),"Демо изменило сохранение");

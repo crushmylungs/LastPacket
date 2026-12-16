@@ -80,7 +80,7 @@ public class Main {
                     case GLFW_KEY_END -> VK_END;
                     case GLFW_KEY_BACKSPACE -> VK_BACK_SPACE;
                     case GLFW_KEY_DELETE -> VK_DELETE;
-                    case GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D, GLFW_KEY_SPACE,
+                    case GLFW_KEY_H, GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D, GLFW_KEY_SPACE,
                          GLFW_KEY_E, GLFW_KEY_C, GLFW_KEY_V, GLFW_KEY_X, GLFW_KEY_Z -> key;
                     default -> VK_UNDEFINED;
                 };

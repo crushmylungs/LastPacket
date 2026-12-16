@@ -22,17 +22,19 @@ class Missions {
         "16 мая   /   ПРИЧАЛ    •    R-71    /    M4",
         "16 мая   /   ПРИЧАЛ    •    R-17    /    M7"
     };
-    private final Station station=new Station();
+    final Station station=new Station();
     private final Route route=new Route();
     final List<Integer> order=new ArrayList<>(),selected=new ArrayList<>();
     private Story.Step prepared;
     String error="",code="";
-    private boolean reasoning;
+    boolean reasoning;
+    private int mistakes;
     private final int[] sender=new int[Story.LINES.length];
 
     void draw(Game g,Pixel p) {
         if(prepared!=g.story.step) {
             prepared=g.story.step;
+            mistakes=0;
             selected.clear();
             error="";
             order.clear();
@@ -91,15 +93,50 @@ class Missions {
         p.fit(error.isEmpty()?tip:error,163,290,right-163,error.isEmpty()?MINT:PINK,false);
     }
 
+    // Переставляем только свободные варианты. Выбранные реплики остаются в диалоге.
+    private void mistake(String why) {
+        error=why;
+        mistakes++;
+        if(mistakes<3) return;
+        mistakes=0;
+        order.removeAll(selected);
+        shuffleAgain(order);
+        order.addAll(selected);
+        error+="  •  Перемешано";
+    }
+
+    static void shuffleAgain(List<?> cards) {
+        Object first=cards.get(0);
+        Collections.shuffle(cards);
+        // Даже при случайном совпадении первая карточка сменится.
+        if(first.equals(cards.get(0))) Collections.swap(cards,0,1);
+    }
+
+    String chatMove() {
+        String[] why={"Джо обращается к Марку и предлагает встречу.",
+            "Марк отвечает, что опоздает.","Полчаса после 20:40 — это 21:10.",
+            "Время уже известно, место ещё нет.","Джо отвечает на вопрос о месте."};
+        for(int i=0;i<5;i++) {
+            String line="Реплика "+(i+1)+" — «"+Story.LINES[i]+"» ";
+            if(i>=selected.size() || selected.get(i)!=i)
+                return line+"Автор — "+AUTHORS[i%2]+". "+why[i];
+            if(sender[i]!=i%2)
+                return "В строке "+(i+1)+" нажмите на имя, чтобы сменить автора на «"+AUTHORS[i%2]+"». "+why[i];
+        }
+        return "Все пять реплик на месте. Нажмите «Проверить», чтобы сохранить разговор.";
+    }
+
     private void checkChat(Game g) {
         for(int i=0;i<5;i++) {
             if(i>=selected.size() || selected.get(i)!=i) {
-                error=g.story.easy?NEXT[i]:"Проверьте порядок. Реплика "+(i+1)+".";
+                if(i==selected.size()) error="Не хватает реплик. Добавьте ещё "+(5-i)+".";
+                else if(selected.get(i)>=5) mistake("Строка "+(i+1)+" из другого дня.");
+                else mistake(g.story.easy?NEXT[i]:"Реплика "+(i+1)+" идёт в другом месте.");
                 return;
             }
             // Джо начинает разговор, дальше собеседники отвечают по очереди.
             if(sender[i]!=i%2) {
-                error="Проверьте автора реплики "+(i+1)+".";
+                mistake("Проверьте автора реплики "+(i+1)+".");
                 return;
             }
         }
@@ -114,11 +151,11 @@ class Missions {
             int id=order.get(i);
             g.row(p,31,119+32*i,w,28,INVITES[id],false,()->{
                 if(id==0) g.next();
-                else error=switch(id) {
+                else mistake(switch(id) {
                     case 1 -> "Этот пропуск истёк накануне встречи.";
                     case 2 -> "Номер комнаты отличается от указанного Джо.";
                     default -> "Комната верная. Сверьте код пропуска.";
-                };
+                });
             });
         }
         p.fit(error,31,255,w,PINK,false);
@@ -129,7 +166,7 @@ class Missions {
     void erase() {if(!code.isEmpty()) code=code.substring(0,code.length()-1);error="";}
     void unlock(Game g) {
         if(code.equals("070635")) g.next();
-        else if(!g.story.easy) error="Код не подошёл.";
+        else if(!g.story.easy) error="Проверьте порядок по памятке.";
         else if(code.length()!=6) error="Введите все шесть цифр.";
         else if(!code.startsWith("07")) error="Проверьте номер шкафчика.";
         else if(!code.startsWith("0706")) error="Сверьте час на фото.";
@@ -191,7 +228,8 @@ class Missions {
             for(int i=0;i<FIELD.length;i++) {
                 boolean different=!ORIGINAL[i].equals(COPY[i]);
                 if(selected.contains(i)!=different) {
-                    error=g.story.easy?"Сверьте поле «"+FIELD[i]+"».":"Проверьте отметки ещё раз.";
+                    if(!g.story.easy) error=different?"Пропущено отличие.":"Отмечено совпадение.";
+                    else error=FIELD[i]+(different?" — значения разные.":" — значения совпадают.");
                     return;
                 }
             }
@@ -229,7 +267,11 @@ class Missions {
             autograph(p,x,195,id,w);
             g.button(p,x,249,w,dates[id],BLUE,()->{
                 if(id==0) g.next();
-                else error="Есть отличие. Сверьте точки и линии в обеих подписях.";
+                else mistake(switch(id) {
+                    case 1 -> "Клякса сдвинута вправо.";
+                    case 2 -> "Последний штрих уходит выше.";
+                    default -> "Нижняя линия здесь горизонтальна.";
+                });
             });
         }
         p.text(error,31,293,PINK);

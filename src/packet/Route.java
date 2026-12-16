@@ -23,6 +23,14 @@ class Route {
     private String error="";
     private int rejected=-1;
 
+    static String move(int step) {
+        if(step==4) return "Все узлы подтверждены. Нажмите «Записать маршрут».";
+        String[] why={"Вход с M4 в пределах действия пропуска.","И метка F6, и размер 48 МБ совпадают.",
+                      "Отправка была в 21:31, значит, запись в 21:30 не подходит.","Здесь подтверждён приём всех 48 МБ с меткой F6."};
+        Node next=NODES[step][PATH[step]];
+        return "Выберите "+next.name+" в "+next.time+". "+why[step];
+    }
+
     void draw(Game g,Pixel p) {
         int step=g.story.route,dx=(g.right()-27)/4,w=dx-13;
         p.fit(HELP[step],31,66,g.right()-31,GOLD,false);

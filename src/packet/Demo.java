@@ -9,7 +9,7 @@ class Demo {
     private Story original;
     private Missions tasks;
     private Board board;
-    private int document,page;
+    private int document,page,help;
     private boolean music,effects;
 
     boolean active() {return original!=null;}
@@ -27,6 +27,7 @@ class Demo {
             music=g.sound.music;
             effects=g.sound.effects;
             tasks=g.missions;
+            help=g.help;
             board=g.board;
             document=g.reader.id;
             page=g.reader.page;
@@ -63,6 +64,7 @@ class Demo {
         menu=false;
         g.scene(Game.Scene.DESKTOP);
         g.objective();
+        g.help=help;
     }
 
     void draw(Game g,Pixel p) {

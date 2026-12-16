@@ -11,7 +11,7 @@ import static packet.Game.App.*;
 import static packet.Game.Scene.*;
 
 class Game {
-    enum Scene { TITLE, ROOM, IN, DESKTOP, OUT }
+    enum Scene { TITLE, ROOM, IN, DESKTOP, OUT, THANKS }
     enum App { NONE, MAIL, CASE, BOARD, NOTES, FILES, READ, BOOK, PAINT, CHAT_LOG, FINALE }
     record Button(int x,int y,int w,int h,Runnable action) {}
 
@@ -31,6 +31,7 @@ class Game {
     Scene scene=TITLE;
     App app=NONE,returnTo=NONE;
     int mx,my,document;
+    int help=-1; // Закрыто, вводная карточка (0) или подсказка (1–3).
     boolean quit,confirm,focused=true;
     double time,age;
 
@@ -98,6 +99,7 @@ class Game {
         if(next==FINALE && story.step!=END) return;
         if(next==CASE) next=goalApp();
         paint.release();
+        help=-1;
         app=next;
         buttons.clear();
     }
@@ -136,12 +138,23 @@ class Game {
         // Письма и запись Марка игрок уже прочёл в соответствующем окне.
         boolean alreadyRead=story.step==CHAT || story.step==ALERT || story.step==COMPARE;
         if(story.count()>before && !alreadyRead) read(story.count()-1);
+        if(story.easy && story.step!=END && story.step!=ALERT) help=0;
+    }
+
+    void showHelp(int level) {
+        help=level;
+        buttons.clear();
+    }
+
+    void finish() {
+        open(NONE);
+        scene(THANKS);
     }
 
     void back() {
         switch(scene) {
             case TITLE -> {if(confirm) confirm=false;else quit=true;}
-            case ROOM -> {
+            case ROOM, THANKS -> {
                 if(demo.active()) demo.leave(this);
                 else scene(TITLE);
             }
@@ -193,7 +206,7 @@ class Game {
     void release(int key) {room.held.remove(key);}
 
     void typed(int ch) {
-        if(!focused || demo.menu || scene!=DESKTOP) return;
+        if(!focused || demo.menu || help>=0 || scene!=DESKTOP) return;
         if(app==CASE && story.step==PASSWORD && ch>='0' && ch<='9') missions.digit(ch-'0');
     }
 
@@ -214,7 +227,12 @@ class Game {
             if(key==VK_ESCAPE) demo.toggle(this);
             return;
         }
+        if(help>=0) {
+            if(key==VK_ESCAPE || key==VK_ENTER || key==VK_SPACE || key==VK_H) showHelp(-1);
+            return;
+        }
         if(key==VK_ESCAPE) back();
+        else if(scene==DESKTOP && key==VK_H && story.step!=END && app!=PAINT) showHelp(0);
         else if(scene==ROOM) room.press(key,this);
         else if(scene==DESKTOP && key==VK_TAB && canSplit()) reader.toggle(story);
         else if(scene==DESKTOP && app==CASE && story.step==PASSWORD) {
@@ -222,7 +240,7 @@ class Game {
             if(key==VK_ENTER) missions.unlock(this);
         } else if(key==VK_ENTER || key==VK_SPACE) {
             if(scene==TITLE && !confirm) start(false);
-            else if(scene==IN || scene==OUT) back();
+            else if(scene==IN || scene==OUT || scene==THANKS) back();
             else if(scene==DESKTOP && app==NONE) objective();
         }
     }
@@ -249,7 +267,7 @@ class Game {
     void render(Pixel p) {
         buttons.clear();
         if(demo.menu) {demo.draw(this,p);return;}
-        if(scene==TITLE) art.title(p,this);
+        if(scene==TITLE || scene==THANKS) art.title(p,this);
         else if(scene==DESKTOP) desktop.draw(p);
         else {
             roomFrame.draw(art.room.image,0,0);
@@ -259,6 +277,7 @@ class Game {
             zoom(p);
             if(scene==ROOM) room.draw(this,p);
         }
+        if(help>=0 && scene==DESKTOP) Guide.draw(this,p);
         if(storage.failed) {
             p.rect(125,330,390,21,INK);
             p.center("Ошибка файла. Прогресс может остаться только в памяти.",320,337,PINK,1);

@@ -96,6 +96,16 @@ class Art {
         walk(p,0,0,0,true,g.time);
         p.g.setTransform(transform);
         p.tint(0,314,640,46,INK,142);
+        if(g.scene==Game.Scene.THANKS) {
+            p.text("АКТ I    /    ПОДПИСЬ ПОД ДОЖДЁМ",39,79,GOLD);
+            p.rect(39,99,75,2,GOLD);
+            p.text("Демо-игра завершена.",37,123,WHITE,3);
+            p.text("Спасибо за внимание!",37,168,GOLD,3);
+            g.button(p,39,242,196,g.demo.active()?"Вернуться к своей партии":"В главное меню",MINT,g::back);
+            p.text("Enter   /   Esc",248,250,WHITE);
+            p.text("НЕИЗВЕСТНЫЙ ОТПРАВИТЕЛЬ",39,333,WHITE);
+            return;
+        }
         p.text("Н Ь Ю - Й О Р К    /    1 9   М А Я",39,62,GOLD);
         p.rect(39,81,75,2,GOLD);
         p.text("НЕИЗВЕСТНЫЙ",36,103,WHITE,4);
